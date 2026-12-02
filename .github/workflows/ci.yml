@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  VSTEST_ARTIFACTS_DIRECTORY: ${{ github.workspace }}/.test-artifacts
+
+jobs:
+  build-test:
+    name: Build and test
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore
+        run: dotnet restore Trayforge.sln
+
+      - name: Build
+        run: dotnet build Trayforge.sln --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test Trayforge.sln --configuration Release --no-build --verbosity normal

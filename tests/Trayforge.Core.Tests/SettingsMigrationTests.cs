@@ -1,0 +1,122 @@
+using System.Text.Json.Nodes;
+using Trayforge.Core.Settings;
+
+namespace Trayforge.Core.Tests;
+
+public class SettingsMigrationTests
+{
+    [Fact]
+    public void Legacy_lists_become_schema_v1_and_invalid_entries_are_dropped()
+    {
+        var document = JsonNode.Parse("""
+            {
+              "theme": "forge",
+              "enabledModules": ["keep-awake", "NOT VALID", 3, "clipboard-history", "keep-awake"],
+              "moduleSettings": {
+                "keep-awake": { "keepDisplayOn": true, "note": "desk" },
+                "snippets": { "sort": "newest" },
+                "bad": "nope"
+              }
+            }
+            """)!.AsObject();
+
+        var result = new SettingsMigrator().Migrate(document);
+
+        Assert.True(result.Upgraded);
+        Assert.Equal(1, result.Document["schemaVersion"]!.GetValue<int>());
+        Assert.Equal("forge", result.Document["theme"]!.GetValue<string>());
+        Assert.Null(result.Document["enabledModules"]);
+        Assert.Null(result.Document["moduleSettings"]);
+
+        var modules = result.Document["modules"]!.AsObject();
+        Assert.True(modules["keep-awake"]!["enabled"]!.GetValue<bool>());
+        Assert.True(modules["keep-awake"]!["settings"]!["keepDisplayOn"]!.GetValue<bool>());
+        Assert.Equal("desk", modules["keep-awake"]!["settings"]!["note"]!.GetValue<string>());
+        Assert.True(modules["clipboard-history"]!["enabled"]!.GetValue<bool>());
+        Assert.False(modules["snippets"]!["enabled"]!.GetValue<bool>());
+        Assert.Equal("newest", modules["snippets"]!["settings"]!["sort"]!.GetValue<string>());
+        Assert.Null(modules["bad"]);
+        Assert.Null(modules["NOT VALID"]);
+    }
+
+    [Fact]
+    public void An_already_current_document_is_not_marked_upgraded()
+    {
+        var document = JsonNode.Parse("""
+            {
+              "schemaVersion": 1,
+              "theme": "forge",
+              "modules": {
+                "keep-awake": { "enabled": false, "settings": { "keepDisplayOn": true } }
+              }
+            }
+            """)!.AsObject();
+
+        var result = new SettingsMigrator().Migrate(document);
+
+        Assert.False(result.Upgraded);
+        Assert.Equal("forge", result.Document["theme"]!.GetValue<string>());
+        Assert.True(result.Document["modules"]!["keep-awake"]!["settings"]!["keepDisplayOn"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public void Migrations_run_as_a_chain_until_the_requested_version()
+    {
+        var migrator = new SettingsMigrator(2, new ISettingsMigration[]
+        {
+            new LegacyEnabledModulesMigration(),
+            new StampMigration()
+        });
+
+        var result = migrator.Migrate(JsonNode.Parse("""{ "enabledModules": ["keep-awake"] }"""));
+
+        Assert.True(result.Upgraded);
+        Assert.Equal(2, result.Document["schemaVersion"]!.GetValue<int>());
+        Assert.True(result.Document["stamped"]!.GetValue<bool>());
+        Assert.True(result.Document["modules"]!["keep-awake"]!["enabled"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public void Construction_rejects_a_gap_or_a_migration_that_skips_a_version()
+    {
+        Assert.Throws<InvalidOperationException>(() =>
+            new SettingsMigrator(2, new ISettingsMigration[] { new LegacyEnabledModulesMigration() }));
+        Assert.Throws<ArgumentException>(() =>
+            new SettingsMigrator(2, new ISettingsMigration[] { new JumpMigration() }));
+    }
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("\"settings\"")]
+    [InlineData("""{ "schemaVersion": "1" }""")]
+    [InlineData("""{ "schemaVersion": -1 }""")]
+    public void Documents_that_are_not_a_versioned_object_are_rejected(string json)
+    {
+        var error = Assert.Throws<SettingsLoadException>(() => new SettingsMigrator().Migrate(JsonNode.Parse(json)));
+        Assert.IsNotType<SettingsVersionException>(error);
+    }
+
+    private sealed class StampMigration : ISettingsMigration
+    {
+        public int FromVersion => 1;
+
+        public int ToVersion => 2;
+
+        public JsonObject Apply(JsonObject document)
+        {
+            var clone = (JsonObject)document.DeepClone();
+            clone["schemaVersion"] = 2;
+            clone["stamped"] = true;
+            return clone;
+        }
+    }
+
+    private sealed class JumpMigration : ISettingsMigration
+    {
+        public int FromVersion => 0;
+
+        public int ToVersion => 2;
+
+        public JsonObject Apply(JsonObject document) => document;
+    }
+}

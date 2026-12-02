@@ -1,0 +1,64 @@
+## Build
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+[Dd]ebug/
+[Rr]elease/
+out/
+artifacts/
+
+## .NET
+project.lock.json
+project.fragment.lock.json
+artifacts/
+*.nuget.props
+*.nuget.targets
+*.snupkg
+
+## Visual Studio / Rider / VS Code
+.vs/
+.vscode/
+.idea/
+*.user
+*.userosscache
+*.suo
+*.sln.docstates
+*.rsuser
+*.userprefs
+*.pidb
+*.svclog
+*.cache
+
+## Test and coverage
+[Tt]est[Rr]esult*/
+.test-artifacts/
+*.trx
+*.coverage
+*.coveragexml
+coverage/
+coverage.*
+*.dotCover
+
+## NuGet
+*.nupkg
+**/[Pp]ackages/*
+!**/[Pp]ackages/build/
+
+## OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+## User-specific
+*.rsuser
+*.pubxml
+*.publishproj
+PublishScripts/
+
+## Windows installer output
+*.msix
+*.appx
+*.appxbundle
+*.appinstaller
+}

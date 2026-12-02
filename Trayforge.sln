@@ -1,0 +1,53 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{187B02C0-C56B-4E49-A595-7B96D392F61C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Trayforge.Core", "src\Trayforge.Core\Trayforge.Core.csproj", "{784F557D-4C49-4458-ABAD-7A2B6B4A74F0}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Modules", "Modules", "{1AC093CF-244D-408F-A8EC-4F9DA34CF787}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Trayforge.Modules.KeepAwake", "src\Modules\KeepAwake\Trayforge.Modules.KeepAwake.csproj", "{EA9CF3C1-484F-4188-9762-03324211A31F}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Trayforge.App", "src\Trayforge.App\Trayforge.App.csproj", "{3B170DA3-28AE-49BC-91AA-5C773BACFDF5}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{CC89AA95-2219-4CA2-B1DC-94D48503BB49}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Trayforge.Core.Tests", "tests\Trayforge.Core.Tests\Trayforge.Core.Tests.csproj", "{63E4CEB5-A1AF-4A3B-8877-615C8893FC93}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{784F557D-4C49-4458-ABAD-7A2B6B4A74F0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{784F557D-4C49-4458-ABAD-7A2B6B4A74F0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{784F557D-4C49-4458-ABAD-7A2B6B4A74F0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{784F557D-4C49-4458-ABAD-7A2B6B4A74F0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{EA9CF3C1-484F-4188-9762-03324211A31F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{EA9CF3C1-484F-4188-9762-03324211A31F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{EA9CF3C1-484F-4188-9762-03324211A31F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{EA9CF3C1-484F-4188-9762-03324211A31F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3B170DA3-28AE-49BC-91AA-5C773BACFDF5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3B170DA3-28AE-49BC-91AA-5C773BACFDF5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3B170DA3-28AE-49BC-91AA-5C773BACFDF5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3B170DA3-28AE-49BC-91AA-5C773BACFDF5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{63E4CEB5-A1AF-4A3B-8877-615C8893FC93}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{63E4CEB5-A1AF-4A3B-8877-615C8893FC93}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{63E4CEB5-A1AF-4A3B-8877-615C8893FC93}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{63E4CEB5-A1AF-4A3B-8877-615C8893FC93}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{784F557D-4C49-4458-ABAD-7A2B6B4A74F0} = {187B02C0-C56B-4E49-A595-7B96D392F61C}
+		{1AC093CF-244D-408F-A8EC-4F9DA34CF787} = {187B02C0-C56B-4E49-A595-7B96D392F61C}
+		{EA9CF3C1-484F-4188-9762-03324211A31F} = {1AC093CF-244D-408F-A8EC-4F9DA34CF787}
+		{3B170DA3-28AE-49BC-91AA-5C773BACFDF5} = {187B02C0-C56B-4E49-A595-7B96D392F61C}
+		{63E4CEB5-A1AF-4A3B-8877-615C8893FC93} = {CC89AA95-2219-4CA2-B1DC-94D48503BB49}
+	EndGlobalSection
+EndGlobal

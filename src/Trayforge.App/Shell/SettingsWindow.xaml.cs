@@ -1,0 +1,332 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Trayforge.Core.Modules;
+using Trayforge.Core.Settings;
+
+namespace Trayforge.Shell;
+
+public partial class SettingsWindow : Window
+{
+    private readonly ModuleController _modules;
+    private readonly ISettingsService _settings;
+    private readonly Action _quit;
+    private readonly List<ModuleRow> _rows = new();
+    private string? _fieldsFor;
+    private bool _suppress;
+
+    public SettingsWindow(ModuleController modules, ISettingsService settings, Action quit)
+    {
+        ArgumentNullException.ThrowIfNull(modules);
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(quit);
+
+        InitializeComponent();
+        _modules = modules;
+        _settings = settings;
+        _quit = quit;
+
+        var version = typeof(App).Assembly.GetName().Version;
+        VersionText.Text = version?.ToString(3) ?? "0.1.0";
+        PathBox.Text = settings.Location;
+        TrySetWindowIcon();
+
+        ModuleList.SelectionChanged += (_, _) =>
+        {
+            if (ModuleList.SelectedItem is ModuleRow row)
+            {
+                ShowModule(row, rebuildFields: false);
+            }
+        };
+        EnableToggle.Checked += OnEnableChanged;
+        EnableToggle.Unchecked += OnEnableChanged;
+        QuitButton.Click += (_, _) => _quit();
+        _modules.Changed += OnModulesChanged;
+        Closed += (_, _) => _modules.Changed -= OnModulesChanged;
+
+        Refresh();
+    }
+
+    private void OnModulesChanged(object? sender, EventArgs e)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.Invoke(Refresh);
+            return;
+        }
+
+        Refresh();
+    }
+
+    private void OnEnableChanged(object sender, RoutedEventArgs e)
+    {
+        if (_suppress || ModuleList.SelectedItem is not ModuleRow row)
+        {
+            return;
+        }
+
+        var enabled = EnableToggle.IsChecked == true;
+        if (enabled == row.IsEnabledInSettings)
+        {
+            return;
+        }
+
+        try
+        {
+            _modules.SetEnabled(row.Id, enabled);
+        }
+        catch (SettingsException ex)
+        {
+            MessageBox.Show(this, ex.Message, "Trayforge", MessageBoxButton.OK, MessageBoxImage.Warning);
+            ShowModule(row, rebuildFields: false);
+        }
+    }
+
+    private void Refresh()
+    {
+        var snapshots = _modules.GetSnapshots();
+        if (_rows.Count != snapshots.Count || IdsDiffer(snapshots))
+        {
+            RebuildRows(snapshots);
+        }
+        else
+        {
+            for (var index = 0; index < snapshots.Count; index++)
+            {
+                _rows[index].Apply(snapshots[index]);
+            }
+
+            if (ModuleList.SelectedItem is ModuleRow selected)
+            {
+                ShowModule(selected, rebuildFields: false);
+            }
+        }
+
+        var unknown = _modules.UnknownEnabledModules;
+        if (unknown.Count == 0)
+        {
+            UnknownNotice.Visibility = Visibility.Collapsed;
+            UnknownNotice.Text = string.Empty;
+            return;
+        }
+
+        UnknownNotice.Visibility = Visibility.Visible;
+        UnknownNotice.Text = "Enabled in settings, but not installed: " + string.Join(", ", unknown);
+    }
+
+    private bool IdsDiffer(IReadOnlyList<ModuleSnapshot> snapshots)
+    {
+        for (var index = 0; index < snapshots.Count; index++)
+        {
+            if (!string.Equals(_rows[index].Id, snapshots[index].Id, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void RebuildRows(IReadOnlyList<ModuleSnapshot> snapshots)
+    {
+        var selectedId = (ModuleList.SelectedItem as ModuleRow)?.Id;
+        ModuleList.Items.Clear();
+        _rows.Clear();
+        _fieldsFor = null;
+
+        foreach (var snapshot in snapshots)
+        {
+            var row = new ModuleRow(snapshot);
+            _rows.Add(row);
+            ModuleList.Items.Add(row);
+        }
+
+        ModuleRow? match = null;
+        foreach (var row in _rows)
+        {
+            if (string.Equals(row.Id, selectedId, StringComparison.Ordinal))
+            {
+                match = row;
+                break;
+            }
+        }
+
+        ModuleList.SelectedItem = match ?? (_rows.Count > 0 ? _rows[0] : null);
+    }
+
+    private void ShowModule(ModuleRow row, bool rebuildFields)
+    {
+        DetailName.Text = row.Name;
+        DetailDescription.Text = row.Description;
+        if (row.Fault is not null)
+        {
+            DetailStatus.Text = row.Fault;
+            DetailStatus.Foreground = (Brush)FindResource("DangerBrush");
+        }
+        else if (row.IsActive)
+        {
+            DetailStatus.Text = "Running. This module is loaded.";
+            DetailStatus.Foreground = (Brush)FindResource("OkBrush");
+        }
+        else
+        {
+            DetailStatus.Text = "Off. This module is not loaded.";
+            DetailStatus.Foreground = (Brush)FindResource("MutedBrush");
+        }
+
+        _suppress = true;
+        EnableToggle.IsChecked = row.IsEnabledInSettings;
+        _suppress = false;
+
+        if (rebuildFields || !string.Equals(_fieldsFor, row.Id, StringComparison.Ordinal))
+        {
+            RebuildFields(row);
+            _fieldsFor = row.Id;
+        }
+    }
+
+    private void RebuildFields(ModuleRow row)
+    {
+        FieldsPanel.Children.Clear();
+        if (row.Section.Fields.Count == 0)
+        {
+            FieldsPanel.Children.Add(new TextBlock
+            {
+                Text = "This module has no options.",
+                Foreground = (Brush)FindResource("MutedBrush"),
+                TextWrapping = TextWrapping.Wrap
+            });
+            return;
+        }
+
+        FieldsPanel.Children.Add(new TextBlock
+        {
+            Text = row.Section.Title,
+            FontWeight = FontWeights.SemiBold,
+            Margin = new Thickness(0, 0, 0, 4)
+        });
+
+        foreach (var field in row.Section.Fields)
+        {
+            switch (field.Kind)
+            {
+                case SettingKind.Boolean:
+                    AddBooleanField(row.Id, field);
+                    break;
+                case SettingKind.Text:
+                    AddStringField(row.Id, field);
+                    break;
+                default:
+                    FieldsPanel.Children.Add(new TextBlock
+                    {
+                        Text = field.Label + " is not editable in this version.",
+                        Margin = new Thickness(0, 8, 0, 0),
+                        TextWrapping = TextWrapping.Wrap
+                    });
+                    break;
+            }
+        }
+    }
+
+    private void AddBooleanField(string moduleId, SettingField field)
+    {
+        var box = new CheckBox
+        {
+            Content = field.Label,
+            Margin = new Thickness(0, 8, 0, 0),
+            IsChecked = _settings.GetBoolean(moduleId, field.Key, field.BoolDefault)
+        };
+        var key = field.Key;
+        box.Checked += (_, _) => SaveBoolean(moduleId, key, true);
+        box.Unchecked += (_, _) => SaveBoolean(moduleId, key, false);
+        FieldsPanel.Children.Add(box);
+        AddFieldDescription(field.Description);
+    }
+
+    private void AddStringField(string moduleId, SettingField field)
+    {
+        FieldsPanel.Children.Add(new TextBlock
+        {
+            Text = field.Label,
+            Margin = new Thickness(0, 10, 0, 4)
+        });
+        var box = new TextBox
+        {
+            Text = _settings.GetString(moduleId, field.Key) ?? field.StringDefault ?? string.Empty,
+            Padding = new Thickness(8, 6, 8, 6)
+        };
+        var key = field.Key;
+        box.LostFocus += (_, _) => SaveString(moduleId, key, box.Text);
+        FieldsPanel.Children.Add(box);
+        AddFieldDescription(field.Description);
+    }
+
+    private void AddFieldDescription(string? description)
+    {
+        if (string.IsNullOrWhiteSpace(description))
+        {
+            return;
+        }
+
+        FieldsPanel.Children.Add(new TextBlock
+        {
+            Text = description,
+            Margin = new Thickness(0, 2, 0, 4),
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = (Brush)FindResource("MutedBrush")
+        });
+    }
+
+    private void SaveBoolean(string moduleId, string key, bool value)
+    {
+        try
+        {
+            _modules.SetBoolean(moduleId, key, value);
+        }
+        catch (SettingsException ex)
+        {
+            MessageBox.Show(this, ex.Message, "Trayforge", MessageBoxButton.OK, MessageBoxImage.Warning);
+            _fieldsFor = null;
+            if (ModuleList.SelectedItem is ModuleRow row)
+            {
+                ShowModule(row, rebuildFields: true);
+            }
+        }
+    }
+
+    private void SaveString(string moduleId, string key, string value)
+    {
+        if (string.Equals(_settings.GetString(moduleId, key) ?? string.Empty, value, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        try
+        {
+            _modules.SetString(moduleId, key, value);
+        }
+        catch (SettingsException ex)
+        {
+            MessageBox.Show(this, ex.Message, "Trayforge", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void TrySetWindowIcon()
+    {
+        try
+        {
+            var path = TrayAssets.IconPath;
+            if (File.Exists(path))
+            {
+                Icon = BitmapFrame.Create(new Uri(Path.GetFullPath(path)));
+            }
+        }
+        catch (IOException)
+        {
+            // The window still opens with the default icon.
+        }
+    }
+}

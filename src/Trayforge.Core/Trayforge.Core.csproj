@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Trayforge.Core</RootNamespace>
+    <AssemblyName>Trayforge.Core</AssemblyName>
+    <Description>Module host and local settings for the Trayforge tray toolkit.</Description>
+  </PropertyGroup>
+</Project>

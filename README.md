@@ -1,1 +1,98 @@
-# trayforge
+# Trayforge
+
+Trayforge is a Windows system-tray toolkit. One tray icon stays running, and you turn on only the modules you want. A module that is off is not created, and it does not run.
+
+Settings live in a JSON file on your machine, at `%APPDATA%\Trayforge\settings.json`. Trayforge does not send telemetry and it does not need an account.
+
+The idea of a single icon that hosts optional modules was inspired by modular menu-bar utilities such as [Vorssaint](https://github.com/vorssaintapp/vorssaint-utils). Trayforge is an original Windows application. It does not use that project's code, names, or branding.
+
+## Modules
+
+| Module | Status |
+| --- | --- |
+| Keep Awake | Included. Off until you enable it. |
+| Clipboard history | Planned |
+| Paste as plain text | Planned |
+| Text snippets | Planned |
+| URL cleaner | Planned |
+| Color picker | Planned |
+| Screenshot and annotate | Planned |
+| File shelf | Planned |
+| Quick toggles | Planned |
+| Per-app volume | Planned |
+| Window layouts and snapping | Planned |
+| System monitor | Planned |
+| Mouse tweaks | Planned |
+| Command bar | Planned |
+| App cleaner | Planned |
+
+The ordered backlog, including installer, updates, and localization, is in [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Why WPF
+
+The shell is a .NET 8 WPF application. WPF provides the settings window, and the Windows Forms notify icon provides the tray icon, without a dependency on the Windows App SDK. WinUI 3 would pull packaging and bootstrap into the first build, before Trayforge has an installer.
+
+`Trayforge.Core` and the modules target `net8.0`. The registry, settings store, and module tests run on any operating system. `Trayforge.App` targets `net8.0-windows` and is built on `windows-latest` in CI.
+
+## How it fits together
+
+- **Trayforge.Core** defines `ITrayModule`, `IModuleFactory`, the registry, and the host. The host calls `Create` only for modules that are enabled.
+- **Settings** are a versioned JSON document. `SettingsService` loads, saves, and migrates older documents. Saves replace the file atomically.
+- **Trayforge.App** is the tray icon and the settings window. Changes apply immediately. Closing the window leaves the icon running.
+- **Trayforge.Modules.KeepAwake** calls `SetThreadExecutionState` while it is on. The request ends when you turn the module off or quit Trayforge. Its setting, "Keep the display on", is off by default, so the screen can still sleep.
+
+Built-in modules are compiled into the application. "Not loaded" means Trayforge does not create the module object and does not start its work. Loading optional assemblies only when their module is enabled is a later roadmap item.
+
+## Requirements
+
+- Windows 10 or Windows 11 to run the app
+- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
+
+## Build and run
+
+```bash
+dotnet restore Trayforge.sln
+dotnet build Trayforge.sln
+dotnet test Trayforge.sln
+dotnet run --project src/Trayforge.App
+```
+
+The first launch creates the settings file and opens the settings window. Later launches stay in the tray. Left-click the icon to open settings. Right-click it for the module list and Quit.
+
+`EnableWindowsTargeting` is on, so this project can compile on other operating systems. The app still runs only on Windows.
+
+Core tests do not need Windows:
+
+```bash
+dotnet test tests/Trayforge.Core.Tests/Trayforge.Core.Tests.csproj
+```
+
+CI runs restore, build, and test on `windows-latest` for pull requests and for pushes to `main`.
+
+## Settings file
+
+```json
+{
+  "schemaVersion": 1,
+  "modules": {
+    "keep-awake": {
+      "enabled": true,
+      "settings": {
+        "keepDisplayOn": false
+      }
+    }
+  }
+}
+```
+
+A document written by an older build is migrated on load. A document from a newer build is left untouched and reported as an error, so an old Trayforge does not rewrite settings it does not understand.
+
+Module files that are not settings, such as a future clipboard history, belong under `%APPDATA%\Trayforge\modules\<module-id>\`. That folder is created when the module asks for it.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+Released under the [MIT license](LICENSE). Copyright (c) 2026 Oluwatofunmi Adeyinka.
