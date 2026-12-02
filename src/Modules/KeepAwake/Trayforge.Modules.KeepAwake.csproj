@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Trayforge.Modules.KeepAwake</RootNamespace>
+    <AssemblyName>Trayforge.Modules.KeepAwake</AssemblyName>
+    <Description>Keep Awake module for Trayforge. Prevents sleep with SetThreadExecutionState on Windows.</Description>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Trayforge.Core\Trayforge.Core.csproj" />
+  </ItemGroup>
+</Project>

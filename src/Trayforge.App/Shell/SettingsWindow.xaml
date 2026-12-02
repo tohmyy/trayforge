@@ -1,0 +1,174 @@
+<Window x:Class="Trayforge.Shell.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Trayforge Settings"
+        Width="800"
+        Height="560"
+        MinWidth="680"
+        MinHeight="460"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource PaperBrush}"
+        Foreground="{StaticResource InkBrush}"
+        FontFamily="Segoe UI"
+        FontSize="14"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
+  <Window.Resources>
+    <Style TargetType="ListBoxItem">
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Margin" Value="6,4"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="Row"
+                    Background="Transparent"
+                    CornerRadius="8"
+                    Padding="10,8"
+                    SnapsToDevicePixels="True">
+              <ContentPresenter/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Row" Property="Background" Value="#FFF7F4EE"/>
+              </Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="Row" Property="Background" Value="{StaticResource AccentSoftBrush}"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Row" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                <Setter TargetName="Row" Property="BorderThickness" Value="1"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Height="4" Background="{StaticResource AccentBrush}"/>
+
+    <StackPanel DockPanel.Dock="Top" Margin="28,20,28,12">
+      <TextBlock Text="Trayforge" FontSize="22" FontWeight="SemiBold"/>
+      <TextBlock Margin="0,4,0,0"
+                 TextWrapping="Wrap"
+                 Foreground="{StaticResource MutedBrush}"
+                 Text="Modules that are off are not loaded. Changes apply immediately. Closing this window leaves the tray icon running."/>
+    </StackPanel>
+
+    <Border DockPanel.Dock="Bottom" Background="#FFEFEAE2" Padding="28,12">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <TextBlock Text="Version" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+          <TextBlock x:Name="VersionText" Margin="6,0,16,0" VerticalAlignment="Center"/>
+        </StackPanel>
+        <DockPanel Grid.Column="1" VerticalAlignment="Center" LastChildFill="True">
+          <TextBlock DockPanel.Dock="Left"
+                     Text="Settings file"
+                     Margin="0,0,8,0"
+                     VerticalAlignment="Center"
+                     Foreground="{StaticResource MutedBrush}"/>
+          <TextBox x:Name="PathBox"
+                   IsReadOnly="True"
+                   BorderThickness="0"
+                   Background="Transparent"
+                   Foreground="{StaticResource MutedBrush}"
+                   VerticalAlignment="Center"/>
+        </DockPanel>
+        <Button x:Name="QuitButton"
+                Grid.Column="2"
+                Content="Quit Trayforge"
+                Margin="16,0,0,0"
+                Padding="12,6"
+                Cursor="Hand"/>
+      </Grid>
+    </Border>
+
+    <TextBlock x:Name="UnknownNotice"
+               DockPanel.Dock="Bottom"
+               Margin="28,0,28,8"
+               TextWrapping="Wrap"
+               Foreground="{StaticResource DangerBrush}"
+               Visibility="Collapsed"/>
+
+    <Grid Margin="28,0,28,16">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="300"/>
+        <ColumnDefinition Width="16"/>
+        <ColumnDefinition Width="*"/>
+      </Grid.ColumnDefinitions>
+
+      <Border Background="{StaticResource CardBrush}"
+              BorderBrush="{StaticResource LineBrush}"
+              BorderThickness="1"
+              CornerRadius="12">
+        <ListBox x:Name="ModuleList"
+                 BorderThickness="0"
+                 Background="Transparent"
+                 HorizontalContentAlignment="Stretch"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,8,0">
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                  <TextBlock Text="{Binding Description}"
+                             Margin="0,2,0,0"
+                             FontSize="12"
+                             TextWrapping="Wrap"
+                             TextTrimming="CharacterEllipsis"
+                             MaxHeight="34"
+                             Foreground="{StaticResource MutedBrush}"/>
+                </StackPanel>
+                <TextBlock Grid.Column="1"
+                           Text="{Binding StatusText}"
+                           FontSize="12"
+                           VerticalAlignment="Top"
+                           Foreground="{StaticResource MutedBrush}"/>
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Border>
+
+      <Border Grid.Column="2"
+              Background="{StaticResource CardBrush}"
+              BorderBrush="{StaticResource LineBrush}"
+              BorderThickness="1"
+              CornerRadius="12"
+              Padding="20">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12" LastChildFill="True">
+            <CheckBox x:Name="EnableToggle"
+                      DockPanel.Dock="Right"
+                      Content="Enabled"
+                      VerticalAlignment="Center"
+                      Margin="16,0,0,0"/>
+            <StackPanel>
+              <TextBlock x:Name="DetailName" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap"/>
+              <TextBlock x:Name="DetailStatus" Margin="0,4,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+          </DockPanel>
+          <TextBlock x:Name="DetailDescription"
+                     DockPanel.Dock="Top"
+                     TextWrapping="Wrap"
+                     Margin="0,0,0,16"/>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="FieldsPanel"/>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </DockPanel>
+</Window>

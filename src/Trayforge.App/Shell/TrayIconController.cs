@@ -1,0 +1,148 @@
+using System.Drawing;
+using System.IO;
+using System.Windows.Forms;
+using Trayforge.Core.Modules;
+
+namespace Trayforge.Shell;
+
+/// <summary>
+/// One tray icon backed by the Windows Forms notify icon. WPF has no tray icon of its own,
+/// and this keeps the shell off the Windows App SDK.
+/// </summary>
+internal sealed class TrayIconController : IDisposable
+{
+    private readonly Action _showSettings;
+    private readonly Action<string> _toggleModule;
+    private readonly Action _quit;
+    private readonly Func<IReadOnlyList<ModuleSnapshot>> _snapshots;
+    private NotifyIcon? _notifyIcon;
+    private ContextMenuStrip? _menu;
+    private Icon? _icon;
+    private bool _disposed;
+
+    public TrayIconController(
+        Action showSettings,
+        Action<string> toggleModule,
+        Action quit,
+        Func<IReadOnlyList<ModuleSnapshot>> snapshots)
+    {
+        ArgumentNullException.ThrowIfNull(showSettings);
+        ArgumentNullException.ThrowIfNull(toggleModule);
+        ArgumentNullException.ThrowIfNull(quit);
+        ArgumentNullException.ThrowIfNull(snapshots);
+        _showSettings = showSettings;
+        _toggleModule = toggleModule;
+        _quit = quit;
+        _snapshots = snapshots;
+    }
+
+    public void Show()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_notifyIcon is not null)
+        {
+            return;
+        }
+
+        Application.EnableVisualStyles();
+        _icon = LoadIcon();
+        _menu = new ContextMenuStrip();
+        _menu.Opening += (_, _) => RebuildMenu();
+
+        _notifyIcon = new NotifyIcon
+        {
+            Icon = _icon,
+            Visible = true,
+            Text = "Trayforge",
+            ContextMenuStrip = _menu
+        };
+        _notifyIcon.MouseUp += (_, args) =>
+        {
+            if (args.Button == MouseButtons.Left)
+            {
+                _showSettings();
+            }
+        };
+        Refresh();
+    }
+
+    public void Refresh()
+    {
+        if (_notifyIcon is null)
+        {
+            return;
+        }
+
+        var active = new List<string>();
+        foreach (var snapshot in _snapshots())
+        {
+            if (snapshot.IsActive)
+            {
+                active.Add(snapshot.Name);
+            }
+        }
+
+        var text = active.Count == 0 ? "Trayforge" : "Trayforge: " + string.Join(", ", active);
+        _notifyIcon.Text = text.Length <= 127 ? text : text[..124] + "...";
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        if (_notifyIcon is not null)
+        {
+            _notifyIcon.Visible = false;
+            _notifyIcon.Dispose();
+            _notifyIcon = null;
+        }
+
+        _menu?.Dispose();
+        _menu = null;
+        _icon?.Dispose();
+        _icon = null;
+    }
+
+    private void RebuildMenu()
+    {
+        if (_menu is null)
+        {
+            return;
+        }
+
+        _menu.Items.Clear();
+        _menu.Items.Add(new ToolStripMenuItem("Settings…", null, (_, _) => _showSettings()));
+        _menu.Items.Add(new ToolStripSeparator());
+        foreach (var snapshot in _snapshots())
+        {
+            var label = snapshot.Fault is null ? snapshot.Name : snapshot.Name + " (failed)";
+            var item = new ToolStripMenuItem(label)
+            {
+                Checked = snapshot.IsEnabledInSettings
+            };
+            var id = snapshot.Id;
+            item.Click += (_, _) => _toggleModule(id);
+            _menu.Items.Add(item);
+        }
+
+        _menu.Items.Add(new ToolStripSeparator());
+        _menu.Items.Add(new ToolStripMenuItem("Quit", null, (_, _) => _quit()));
+    }
+
+    private static Icon LoadIcon()
+    {
+        try
+        {
+            var size = SystemInformation.SmallIconSize;
+            return new Icon(TrayAssets.IconPath, size.Width, size.Height);
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException or FileNotFoundException)
+        {
+            return (Icon)SystemIcons.Application.Clone();
+        }
+    }
+}
