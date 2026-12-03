@@ -87,6 +87,8 @@ CI runs restore, build, and test on `windows-latest` for pull requests and for p
 
 A document written by an older build is migrated on load. A document from a newer build is left untouched and reported as an error, so an old Trayforge does not rewrite settings it does not understand.
 
+The settings window can export this document to a JSON file, or import one. Import asks before it replaces the current settings. A corrupt file, or a file from a newer Trayforge, is refused, and both the running settings and the file on disk stay as they were.
+
 Module files that are not settings, such as a future clipboard history, belong under `%APPDATA%\Trayforge\modules\<module-id>\`. That folder is created when the module asks for it.
 
 ## Contributing

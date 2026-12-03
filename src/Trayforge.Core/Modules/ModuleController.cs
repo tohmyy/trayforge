@@ -48,4 +48,33 @@ public sealed class ModuleController
         _host.NotifySettingsChanged(moduleId);
         Changed?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>
+    /// Replaces the running settings with <paramref name="json"/> after it validates,
+    /// saves them, and starts, stops, or refreshes modules to match.
+    /// </summary>
+    public void ImportDocument(string json)
+    {
+        var alreadyRunning = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var snapshot in _host.GetSnapshots())
+        {
+            if (snapshot.IsLoaded)
+            {
+                alreadyRunning.Add(snapshot.Id);
+            }
+        }
+
+        _settings.ImportDocument(json);
+        _settings.Save();
+        _host.Apply();
+        foreach (var snapshot in _host.GetSnapshots())
+        {
+            if (snapshot.IsLoaded && alreadyRunning.Contains(snapshot.Id))
+            {
+                _host.NotifySettingsChanged(snapshot.Id);
+            }
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
 }
