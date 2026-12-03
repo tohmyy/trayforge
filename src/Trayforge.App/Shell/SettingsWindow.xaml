@@ -82,12 +82,23 @@
                    Foreground="{StaticResource MutedBrush}"
                    VerticalAlignment="Center"/>
         </DockPanel>
-        <Button x:Name="QuitButton"
-                Grid.Column="2"
-                Content="Quit Trayforge"
-                Margin="16,0,0,0"
-                Padding="12,6"
-                Cursor="Hand"/>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button x:Name="ImportButton"
+                  Content="Import"
+                  Margin="16,0,0,0"
+                  Padding="12,6"
+                  Cursor="Hand"/>
+          <Button x:Name="ExportButton"
+                  Content="Export"
+                  Margin="8,0,0,0"
+                  Padding="12,6"
+                  Cursor="Hand"/>
+          <Button x:Name="QuitButton"
+                  Content="Quit Trayforge"
+                  Margin="8,0,0,0"
+                  Padding="12,6"
+                  Cursor="Hand"/>
+        </StackPanel>
       </Grid>
     </Border>
 

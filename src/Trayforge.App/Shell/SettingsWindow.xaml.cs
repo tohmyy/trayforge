@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -10,6 +11,8 @@ namespace Trayforge.Shell;
 
 public partial class SettingsWindow : Window
 {
+    private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
+
     private readonly ModuleController _modules;
     private readonly ISettingsService _settings;
     private readonly Action _quit;
@@ -42,6 +45,8 @@ public partial class SettingsWindow : Window
         };
         EnableToggle.Checked += OnEnableChanged;
         EnableToggle.Unchecked += OnEnableChanged;
+        ImportButton.Click += (_, _) => ImportSettings();
+        ExportButton.Click += (_, _) => ExportSettings();
         QuitButton.Click += (_, _) => _quit();
         _modules.Changed += OnModulesChanged;
         Closed += (_, _) => _modules.Changed -= OnModulesChanged;
@@ -312,6 +317,112 @@ public partial class SettingsWindow : Window
         {
             MessageBox.Show(this, ex.Message, "Trayforge", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+    }
+
+    private void ExportSettings()
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Export settings",
+            Filter = "JSON files (*.json)|*.json|All files (*.*)|*.*",
+            FileName = "trayforge-settings.json",
+            DefaultExt = "json",
+            AddExtension = true,
+            OverwritePrompt = true
+        };
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        try
+        {
+            File.WriteAllText(dialog.FileName, _settings.ExportDocument(), Utf8);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(
+                this,
+                "Couldn't export settings." + Environment.NewLine + Environment.NewLine + ex.Message,
+                "Trayforge",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+    }
+
+    private void ImportSettings()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Import settings",
+            Filter = "JSON files (*.json)|*.json|All files (*.*)|*.*",
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        string json;
+        try
+        {
+            json = File.ReadAllText(dialog.FileName);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(
+                this,
+                "Couldn't read that file. The current settings were left unchanged."
+                + Environment.NewLine + Environment.NewLine
+                + ex.Message,
+                "Trayforge",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        try
+        {
+            _settings.ValidateImport(json);
+        }
+        catch (SettingsException ex)
+        {
+            MessageBox.Show(
+                this,
+                "Couldn't import that file. The current settings were left unchanged."
+                + Environment.NewLine + Environment.NewLine
+                + ex.Message,
+                "Trayforge",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        var replace = MessageBox.Show(
+            this,
+            "Replace the current settings with this file?"
+            + Environment.NewLine + Environment.NewLine
+            + dialog.FileName,
+            "Trayforge",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question,
+            MessageBoxResult.No);
+        if (replace != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        try
+        {
+            _modules.ImportDocument(json);
+        }
+        catch (SettingsException ex)
+        {
+            MessageBox.Show(this, ex.Message, "Trayforge", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+
+        _fieldsFor = null;
+        Refresh();
     }
 
     private void TrySetWindowIcon()

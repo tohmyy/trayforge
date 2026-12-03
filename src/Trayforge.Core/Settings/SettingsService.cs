@@ -61,8 +61,7 @@ public sealed class SettingsService : ISettingsService
         string json;
         lock (_gate)
         {
-            Current.SchemaVersion = SettingsSchema.Current;
-            json = JsonSerializer.Serialize(Current, SettingsJson.Options) + Environment.NewLine;
+            json = SerializeCurrent();
         }
 
         try
@@ -72,6 +71,30 @@ public sealed class SettingsService : ISettingsService
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             throw new SettingsStoreException($"Couldn't save settings to {_store.Location}.", ex);
+        }
+    }
+
+    public string ExportDocument()
+    {
+        lock (_gate)
+        {
+            return SerializeCurrent();
+        }
+    }
+
+    public void ValidateImport(string json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        _ = Parse(json);
+    }
+
+    public void ImportDocument(string json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        var parsed = Parse(json);
+        lock (_gate)
+        {
+            _current = parsed.Settings;
         }
     }
 
@@ -262,6 +285,12 @@ public sealed class SettingsService : ISettingsService
         SchemaVersion = SettingsSchema.Current,
         Modules = new Dictionary<string, ModuleSettingsEntry>(StringComparer.OrdinalIgnoreCase)
     };
+
+    private string SerializeCurrent()
+    {
+        Current.SchemaVersion = SettingsSchema.Current;
+        return JsonSerializer.Serialize(Current, SettingsJson.Options) + Environment.NewLine;
+    }
 
     private AppSettings Current => _current ?? throw new InvalidOperationException("Settings have not been loaded.");
 
