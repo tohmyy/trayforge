@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.IO;
 using System.Text;
 using System.Windows;
@@ -6,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Trayforge.Core.Modules;
 using Trayforge.Core.Settings;
+using Trayforge.Core.Shell;
 
 namespace Trayforge.Shell;
 
@@ -15,20 +17,23 @@ public partial class SettingsWindow : Window
 
     private readonly ModuleController _modules;
     private readonly ISettingsService _settings;
+    private readonly SettingsWindowState _state;
     private readonly Action _quit;
     private readonly List<ModuleRow> _rows = new();
     private string? _fieldsFor;
     private bool _suppress;
 
-    public SettingsWindow(ModuleController modules, ISettingsService settings, Action quit)
+    public SettingsWindow(ModuleController modules, ISettingsService settings, Action quit, IFileExplorer explorer)
     {
         ArgumentNullException.ThrowIfNull(modules);
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(quit);
+        ArgumentNullException.ThrowIfNull(explorer);
 
         InitializeComponent();
         _modules = modules;
         _settings = settings;
+        _state = new SettingsWindowState(settings, explorer);
         _quit = quit;
 
         var version = typeof(App).Assembly.GetName().Version;
@@ -38,13 +43,20 @@ public partial class SettingsWindow : Window
 
         ModuleList.SelectionChanged += (_, _) =>
         {
-            if (ModuleList.SelectedItem is ModuleRow row)
+            if (ModuleList.SelectedItem is not ModuleRow row)
             {
-                ShowModule(row, rebuildFields: false);
+                return;
+            }
+
+            ShowModule(row, rebuildFields: false);
+            if (!_suppress)
+            {
+                RememberSelection(row.Id);
             }
         };
         EnableToggle.Checked += OnEnableChanged;
         EnableToggle.Unchecked += OnEnableChanged;
+        OpenFolderButton.Click += (_, _) => OpenSettingsFolder();
         ImportButton.Click += (_, _) => ImportSettings();
         ExportButton.Click += (_, _) => ExportSettings();
         QuitButton.Click += (_, _) => _quit();
@@ -136,29 +148,68 @@ public partial class SettingsWindow : Window
 
     private void RebuildRows(IReadOnlyList<ModuleSnapshot> snapshots)
     {
-        var selectedId = (ModuleList.SelectedItem as ModuleRow)?.Id;
+        var currentId = (ModuleList.SelectedItem as ModuleRow)?.Id;
         ModuleList.Items.Clear();
         _rows.Clear();
         _fieldsFor = null;
 
-        foreach (var snapshot in snapshots)
+        var ids = new string[snapshots.Count];
+        for (var index = 0; index < snapshots.Count; index++)
         {
-            var row = new ModuleRow(snapshot);
+            var row = new ModuleRow(snapshots[index]);
             _rows.Add(row);
             ModuleList.Items.Add(row);
+            ids[index] = row.Id;
         }
 
+        var chosen = _state.RestoreSelection(ids, currentId);
         ModuleRow? match = null;
         foreach (var row in _rows)
         {
-            if (string.Equals(row.Id, selectedId, StringComparison.Ordinal))
+            if (string.Equals(row.Id, chosen, StringComparison.Ordinal))
             {
                 match = row;
                 break;
             }
         }
 
-        ModuleList.SelectedItem = match ?? (_rows.Count > 0 ? _rows[0] : null);
+        _suppress = true;
+        ModuleList.SelectedItem = match;
+        _suppress = false;
+    }
+
+    private void RememberSelection(string moduleId)
+    {
+        try
+        {
+            _state.RememberSelection(moduleId);
+        }
+        catch (SettingsException ex)
+        {
+            MessageBox.Show(this, ex.Message, "Trayforge", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void OpenSettingsFolder()
+    {
+        try
+        {
+            _state.OpenSettingsFolder();
+        }
+        catch (Exception ex) when (ex is ArgumentException
+            or InvalidOperationException
+            or IOException
+            or PlatformNotSupportedException
+            or UnauthorizedAccessException
+            or Win32Exception)
+        {
+            MessageBox.Show(
+                this,
+                "Couldn't open the settings folder." + Environment.NewLine + Environment.NewLine + ex.Message,
+                "Trayforge",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
     }
 
     private void ShowModule(ModuleRow row, bool rebuildFields)
@@ -181,9 +232,10 @@ public partial class SettingsWindow : Window
             DetailStatus.Foreground = (Brush)FindResource("MutedBrush");
         }
 
+        var suppressed = _suppress;
         _suppress = true;
         EnableToggle.IsChecked = row.IsEnabledInSettings;
-        _suppress = false;
+        _suppress = suppressed;
 
         if (rebuildFields || !string.Equals(_fieldsFor, row.Id, StringComparison.Ordinal))
         {

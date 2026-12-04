@@ -8,6 +8,17 @@ public interface ISettingsService : ISettingsReader
 
     int SchemaVersion { get; }
 
+    /// <summary>
+    /// The module the settings window had selected, or null when none has been stored.
+    /// </summary>
+    string? LastSelectedModuleId { get; }
+
+    /// <summary>
+    /// Stores <paramref name="moduleId"/> as the settings window's last selection.
+    /// Does not write the store; call <see cref="Save"/>.
+    /// </summary>
+    void SetLastSelectedModuleId(string moduleId);
+
     void Load();
 
     void Save();

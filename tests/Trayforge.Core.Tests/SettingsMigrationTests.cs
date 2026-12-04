@@ -6,7 +6,7 @@ namespace Trayforge.Core.Tests;
 public class SettingsMigrationTests
 {
     [Fact]
-    public void Legacy_lists_become_schema_v1_and_invalid_entries_are_dropped()
+    public void Legacy_lists_become_the_current_schema_and_invalid_entries_are_dropped()
     {
         var document = JsonNode.Parse("""
             {
@@ -23,7 +23,8 @@ public class SettingsMigrationTests
         var result = new SettingsMigrator().Migrate(document);
 
         Assert.True(result.Upgraded);
-        Assert.Equal(1, result.Document["schemaVersion"]!.GetValue<int>());
+        Assert.Equal(SettingsSchema.Current, result.Document["schemaVersion"]!.GetValue<int>());
+        Assert.Null(result.Document["lastSelectedModuleId"]);
         Assert.Equal("forge", result.Document["theme"]!.GetValue<string>());
         Assert.Null(result.Document["enabledModules"]);
         Assert.Null(result.Document["moduleSettings"]);
@@ -44,8 +45,9 @@ public class SettingsMigrationTests
     {
         var document = JsonNode.Parse("""
             {
-              "schemaVersion": 1,
+              "schemaVersion": 2,
               "theme": "forge",
+              "lastSelectedModuleId": "keep-awake",
               "modules": {
                 "keep-awake": { "enabled": false, "settings": { "keepDisplayOn": true } }
               }
@@ -56,7 +58,47 @@ public class SettingsMigrationTests
 
         Assert.False(result.Upgraded);
         Assert.Equal("forge", result.Document["theme"]!.GetValue<string>());
+        Assert.Equal("keep-awake", result.Document["lastSelectedModuleId"]!.GetValue<string>());
         Assert.True(result.Document["modules"]!["keep-awake"]!["settings"]!["keepDisplayOn"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public void Schema_v1_keeps_a_valid_selection_and_the_rest_of_the_document()
+    {
+        var document = JsonNode.Parse("""
+            {
+              "schemaVersion": 1,
+              "theme": "forge",
+              "lastSelectedModuleId": "clipboard-history",
+              "modules": {
+                "keep-awake": { "enabled": true, "settings": { "keepDisplayOn": true } }
+              }
+            }
+            """)!.AsObject();
+
+        var result = new SettingsMigrator().Migrate(document);
+
+        Assert.True(result.Upgraded);
+        Assert.Equal(2, result.Document["schemaVersion"]!.GetValue<int>());
+        Assert.Equal("forge", result.Document["theme"]!.GetValue<string>());
+        Assert.Equal("clipboard-history", result.Document["lastSelectedModuleId"]!.GetValue<string>());
+        Assert.True(result.Document["modules"]!["keep-awake"]!["enabled"]!.GetValue<bool>());
+        Assert.True(result.Document["modules"]!["keep-awake"]!["settings"]!["keepDisplayOn"]!.GetValue<bool>());
+    }
+
+    [Theory]
+    [InlineData("""{ "schemaVersion": 1, "lastSelectedModuleId": 4, "modules": {} }""")]
+    [InlineData("""{ "schemaVersion": 1, "lastSelectedModuleId": "Not Valid", "modules": {} }""")]
+    [InlineData("""{ "schemaVersion": 1, "lastSelectedModuleId": null, "modules": {} }""")]
+    [InlineData("""{ "schemaVersion": 1, "modules": {} }""")]
+    public void Schema_v1_without_a_usable_module_id_still_migrates(string json)
+    {
+        var result = new SettingsMigrator().Migrate(JsonNode.Parse(json));
+
+        Assert.True(result.Upgraded);
+        Assert.Equal(SettingsSchema.Current, result.Document["schemaVersion"]!.GetValue<int>());
+        Assert.Null(result.Document["lastSelectedModuleId"]);
+        Assert.NotNull(result.Document["modules"]);
     }
 
     [Fact]

@@ -31,6 +31,26 @@ public sealed class SettingsService : ISettingsService
         }
     }
 
+    public string? LastSelectedModuleId
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return Current.LastSelectedModuleId;
+            }
+        }
+    }
+
+    public void SetLastSelectedModuleId(string moduleId)
+    {
+        ModuleIds.ThrowIfInvalid(moduleId);
+        lock (_gate)
+        {
+            Current.LastSelectedModuleId = moduleId;
+        }
+    }
+
     public void Load()
     {
         var raw = _store.Read();
@@ -239,6 +259,7 @@ public sealed class SettingsService : ISettingsService
         }
 
         var migrated = _migrator.Migrate(node);
+        LastSelectedModuleMigration.Coerce(migrated.Document);
         AppSettings? settings;
         try
         {
@@ -277,6 +298,11 @@ public sealed class SettingsService : ISettingsService
 
         settings.Modules = modules;
         settings.SchemaVersion = SettingsSchema.Current;
+        if (!ModuleIds.IsValid(settings.LastSelectedModuleId))
+        {
+            settings.LastSelectedModuleId = null;
+        }
+
         return settings;
     }
 
