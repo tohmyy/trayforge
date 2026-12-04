@@ -16,7 +16,11 @@ public sealed class SettingsMigrator
     private readonly Dictionary<int, ISettingsMigration> _byFrom;
 
     public SettingsMigrator()
-        : this(SettingsSchema.Current, new ISettingsMigration[] { new LegacyEnabledModulesMigration() })
+        : this(SettingsSchema.Current, new ISettingsMigration[]
+        {
+            new LegacyEnabledModulesMigration(),
+            new LastSelectedModuleMigration()
+        })
     {
     }
 

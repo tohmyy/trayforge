@@ -7,6 +7,8 @@ public sealed class AppSettings
 {
     public int SchemaVersion { get; set; } = SettingsSchema.Current;
 
+    public string? LastSelectedModuleId { get; set; }
+
     public Dictionary<string, ModuleSettingsEntry> Modules { get; set; } =
         new(StringComparer.OrdinalIgnoreCase);
 

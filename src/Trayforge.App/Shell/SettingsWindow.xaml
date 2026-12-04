@@ -70,6 +70,12 @@
           <TextBlock x:Name="VersionText" Margin="6,0,16,0" VerticalAlignment="Center"/>
         </StackPanel>
         <DockPanel Grid.Column="1" VerticalAlignment="Center" LastChildFill="True">
+          <Button x:Name="OpenFolderButton"
+                  DockPanel.Dock="Right"
+                  Content="Open folder"
+                  Margin="8,0,0,0"
+                  Padding="12,6"
+                  Cursor="Hand"/>
           <TextBlock DockPanel.Dock="Left"
                      Text="Settings file"
                      Margin="0,0,8,0"

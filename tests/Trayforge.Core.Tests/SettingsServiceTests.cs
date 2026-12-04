@@ -74,9 +74,11 @@ public class SettingsServiceTests
         var settings = new SettingsService(store);
 
         Assert.Throws<InvalidOperationException>(() => settings.IsModuleEnabled("keep-awake"));
+        Assert.Throws<InvalidOperationException>(() => settings.LastSelectedModuleId);
         settings.Load();
         Assert.Throws<ArgumentException>(() => settings.SetModuleEnabled("Not Valid", true));
         Assert.Throws<ArgumentException>(() => settings.SetBoolean("keep-awake", "bad-key", true));
+        Assert.Throws<ArgumentException>(() => settings.SetLastSelectedModuleId("Not Valid"));
     }
 
     [Fact]
@@ -125,7 +127,8 @@ public class SettingsServiceTests
     {
         const string json = """
             {
-              "schemaVersion": 1,
+              "schemaVersion": 2,
+              "lastSelectedModuleId": "keep-awake",
               "modules": {
                 "keep-awake": {
                   "enabled": true,
@@ -143,6 +146,7 @@ public class SettingsServiceTests
 
         Assert.Equal(0, store.WriteCount);
         Assert.Equal(json, store.Contents);
+        Assert.Equal("keep-awake", settings.LastSelectedModuleId);
         Assert.True(settings.IsModuleEnabled("keep-awake"));
         Assert.False(settings.GetBoolean("keep-awake", "keepDisplayOn", true));
     }
@@ -152,8 +156,9 @@ public class SettingsServiceTests
     {
         const string json = """
             {
-              "schemaVersion": 1,
+              "schemaVersion": 2,
               "theme": "forge",
+              "lastSelectedModuleId": "keep-awake",
               "modules": {
                 "keep-awake": {
                   "enabled": true,
@@ -171,6 +176,7 @@ public class SettingsServiceTests
 
         using var document = JsonDocument.Parse(store.Contents!);
         Assert.Equal("forge", document.RootElement.GetProperty("theme").GetString());
+        Assert.Equal("keep-awake", document.RootElement.GetProperty("lastSelectedModuleId").GetString());
         var module = document.RootElement.GetProperty("modules").GetProperty("keep-awake");
         Assert.Equal("desk", module.GetProperty("note").GetString());
         Assert.True(module.GetProperty("enabled").GetBoolean());
@@ -215,9 +221,65 @@ public class SettingsServiceTests
         Assert.True(settings.IsModuleEnabled("keep-awake"));
         Assert.True(settings.IsModuleEnabled("clipboard-history"));
         Assert.True(settings.GetBoolean("keep-awake", "keepDisplayOn", false));
-        Assert.Contains("\"schemaVersion\": 1", store.Contents, StringComparison.Ordinal);
+        Assert.Contains("\"schemaVersion\": 2", store.Contents, StringComparison.Ordinal);
+        Assert.Null(settings.LastSelectedModuleId);
         Assert.DoesNotContain("enabledModules", store.Contents, StringComparison.Ordinal);
         Assert.Contains("\"theme\": \"forge\"", store.Contents, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_schema_v1_file_is_migrated_on_load_and_written_back()
+    {
+        var store = new MemorySettingsStore
+        {
+            Contents = """
+                {
+                  "schemaVersion": 1,
+                  "theme": "forge",
+                  "lastSelectedModuleId": "clipboard-history",
+                  "modules": {
+                    "keep-awake": {
+                      "enabled": true,
+                      "settings": { "keepDisplayOn": true }
+                    }
+                  }
+                }
+                """
+        };
+        var settings = new SettingsService(store);
+
+        settings.Load();
+
+        Assert.Equal(1, store.WriteCount);
+        Assert.Equal(SettingsSchema.Current, settings.SchemaVersion);
+        Assert.Equal("clipboard-history", settings.LastSelectedModuleId);
+        Assert.True(settings.IsModuleEnabled("keep-awake"));
+        Assert.True(settings.GetBoolean("keep-awake", "keepDisplayOn", false));
+        using var saved = JsonDocument.Parse(store.Contents!);
+        Assert.Equal(2, saved.RootElement.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal("forge", saved.RootElement.GetProperty("theme").GetString());
+        Assert.Equal("clipboard-history", saved.RootElement.GetProperty("lastSelectedModuleId").GetString());
+        Assert.True(saved.RootElement.GetProperty("modules").GetProperty("keep-awake").GetProperty("enabled").GetBoolean());
+    }
+
+    [Fact]
+    public void A_current_file_with_an_unusable_selection_loads_and_is_not_rewritten()
+    {
+        const string json = """
+            {
+              "schemaVersion": 2,
+              "lastSelectedModuleId": "Not Valid",
+              "modules": {}
+            }
+            """;
+        var store = new MemorySettingsStore { Contents = json };
+        var settings = new SettingsService(store);
+
+        settings.Load();
+
+        Assert.Equal(0, store.WriteCount);
+        Assert.Equal(json, store.Contents);
+        Assert.Null(settings.LastSelectedModuleId);
     }
 
     private static (Exception Error, MemorySettingsStore Store) LoadFailure(string json)

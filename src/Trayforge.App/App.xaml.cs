@@ -127,7 +127,7 @@ public partial class App : Application
             return;
         }
 
-        _settingsWindow = new SettingsWindow(_modules, _settings, Quit);
+        _settingsWindow = new SettingsWindow(_modules, _settings, Quit, new ExplorerFileSelector());
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
         _settingsWindow.Activate();
