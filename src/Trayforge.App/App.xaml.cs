@@ -3,17 +3,19 @@ using System.Windows.Threading;
 using Trayforge.Core;
 using Trayforge.Core.Modules;
 using Trayforge.Core.Settings;
+using Trayforge.Core.Shell;
 using Trayforge.Modules.KeepAwake;
 using Trayforge.Shell;
 
 namespace Trayforge;
 
-// The process releases the tray, host, and mutex from OnExit. WPF owns this Application instance.
+// The process releases the tray, host, signal, and mutex from OnExit. WPF owns this Application instance.
 #pragma warning disable CA1001
 public partial class App : Application
 {
     private Mutex? _instanceMutex;
     private bool _mutexOwned;
+    private InstanceLaunch? _launch;
     private TrayIconController? _tray;
     private ModuleHost? _host;
     private ModuleController? _modules;
@@ -27,13 +29,12 @@ public partial class App : Application
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
         DispatcherUnhandledException += OnDispatcherUnhandledException;
 
-        if (!TryAcquireInstance())
+        var launch = new InstanceLaunch(() => new SessionEventSignal());
+        _launch = launch;
+        if (!launch.Claim(TryAcquireInstance))
         {
-            MessageBox.Show(
-                "Trayforge is already running. Look for the tray icon.",
-                "Trayforge",
-                MessageBoxButton.OK,
-                MessageBoxImage.Information);
+            launch.Dispose();
+            _launch = null;
             Shutdown();
             return;
         }
@@ -92,6 +93,7 @@ public partial class App : Application
         _tray = new TrayIconController(ShowSettings, ToggleFromTray, Quit, () => _modules.GetSnapshots());
         _tray.Show();
         _modules.Changed += (_, _) => _tray.Refresh();
+        launch.WhenSignaled(ShowSettingsFromAnyThread);
 
         if (firstRun)
         {
@@ -101,6 +103,9 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _exiting = true;
+        _launch?.Dispose();
+        _launch = null;
         _tray?.Dispose();
         _tray = null;
         _host?.Dispose();
@@ -109,28 +114,61 @@ public partial class App : Application
         base.OnExit(e);
     }
 
+    private void ShowSettingsFromAnyThread()
+    {
+        if (_exiting)
+        {
+            return;
+        }
+
+        if (Dispatcher.CheckAccess())
+        {
+            ShowSettings();
+            return;
+        }
+
+        try
+        {
+            Dispatcher.BeginInvoke(new Action(ShowSettings));
+        }
+        catch (InvalidOperationException)
+        {
+            // The dispatcher is already shutting down.
+        }
+    }
+
     private void ShowSettings()
     {
-        if (_modules is null || _settings is null)
+        if (_exiting || _modules is null || _settings is null)
         {
             return;
         }
 
         if (_settingsWindow is not null)
         {
-            if (_settingsWindow.WindowState == WindowState.Minimized)
-            {
-                _settingsWindow.WindowState = WindowState.Normal;
-            }
-
-            _settingsWindow.Activate();
+            BringToFront(_settingsWindow);
             return;
         }
 
         _settingsWindow = new SettingsWindow(_modules, _settings, Quit, new ExplorerFileSelector());
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
-        _settingsWindow.Activate();
+        BringToFront(_settingsWindow);
+    }
+
+    private static void BringToFront(Window window)
+    {
+        if (window.WindowState == WindowState.Minimized)
+        {
+            window.WindowState = WindowState.Normal;
+        }
+
+        // Toggling Topmost asks Windows to show the window when Activate is ignored,
+        // including after a second launch signals this instance. Topmost is not left on.
+        window.Activate();
+        window.Topmost = true;
+        window.Topmost = false;
+        window.Focus();
     }
 
     private void ToggleFromTray(string moduleId)
@@ -164,6 +202,8 @@ public partial class App : Application
 
     private bool TryAcquireInstance()
     {
+        // Local\ is the logon session, so another session can run its own Trayforge.
+        // SessionEventSignal uses the same scope for the show-settings event.
         _instanceMutex = new Mutex(false, @"Local\Trayforge");
         try
         {

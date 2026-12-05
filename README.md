@@ -38,7 +38,7 @@ The shell is a .NET 8 WPF application. WPF provides the settings window, and the
 
 - **Trayforge.Core** defines `ITrayModule`, `IModuleFactory`, the registry, and the host. The host calls `Create` only for modules that are enabled.
 - **Settings** are a versioned JSON document. `SettingsService` loads, saves, and migrates older documents. Saves replace the file atomically.
-- **Trayforge.App** is the tray icon and the settings window. Changes apply immediately. Closing the window leaves the icon running.
+- **Trayforge.App** is the tray icon and the settings window. Changes apply immediately. Closing the window leaves the icon running. A second process does not start another copy; it asks the running instance to open settings.
 - **Trayforge.Modules.KeepAwake** calls `SetThreadExecutionState` while it is on. The request ends when you turn the module off or quit Trayforge. Its setting, "Keep the display on", is off by default, so the screen can still sleep.
 
 Built-in modules are compiled into the application. "Not loaded" means Trayforge does not create the module object and does not start its work. Loading optional assemblies only when their module is enabled is a later roadmap item.
@@ -57,7 +57,7 @@ dotnet test Trayforge.sln
 dotnet run --project src/Trayforge.App
 ```
 
-The first launch creates the settings file and opens the settings window. Later launches stay in the tray. Left-click the icon to open settings. Right-click it for the module list and Quit.
+The first launch creates the settings file and opens the settings window. Later launches stay in the tray. Left-click the icon to open settings. Right-click it for the module list and Quit. Starting Trayforge again while it is already running opens that instance's settings window.
 
 `EnableWindowsTargeting` is on, so this project can compile on other operating systems. The app still runs only on Windows.
 
