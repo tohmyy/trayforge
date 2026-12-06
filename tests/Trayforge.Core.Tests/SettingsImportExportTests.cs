@@ -104,7 +104,8 @@ public class SettingsImportExportTests
 
         settings.Save();
         var saved = File.ReadAllText(path);
-        Assert.Contains("\"schemaVersion\": 2", saved, StringComparison.Ordinal);
+        Assert.Contains("\"schemaVersion\": 3", saved, StringComparison.Ordinal);
+        Assert.Contains("\"startWithWindows\": false", saved, StringComparison.Ordinal);
         Assert.DoesNotContain("enabledModules", saved, StringComparison.Ordinal);
         Assert.Contains("\"theme\": \"forge\"", saved, StringComparison.Ordinal);
     }

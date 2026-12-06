@@ -51,6 +51,25 @@ public sealed class SettingsService : ISettingsService
         }
     }
 
+    public bool StartWithWindows
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return Current.StartWithWindows;
+            }
+        }
+    }
+
+    public void SetStartWithWindows(bool enabled)
+    {
+        lock (_gate)
+        {
+            Current.StartWithWindows = enabled;
+        }
+    }
+
     public void Load()
     {
         var raw = _store.Read();
@@ -260,6 +279,7 @@ public sealed class SettingsService : ISettingsService
 
         var migrated = _migrator.Migrate(node);
         LastSelectedModuleMigration.Coerce(migrated.Document);
+        StartWithWindowsMigration.Coerce(migrated.Document);
         AppSettings? settings;
         try
         {

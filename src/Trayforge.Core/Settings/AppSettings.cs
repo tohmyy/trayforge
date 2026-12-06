@@ -9,6 +9,12 @@ public sealed class AppSettings
 
     public string? LastSelectedModuleId { get; set; }
 
+    /// <summary>
+    /// When true, Trayforge registers a per-user Run value so it starts at sign-in.
+    /// Off until the user turns it on.
+    /// </summary>
+    public bool StartWithWindows { get; set; }
+
     public Dictionary<string, ModuleSettingsEntry> Modules { get; set; } =
         new(StringComparer.OrdinalIgnoreCase);
 

@@ -75,6 +75,8 @@ public class SettingsServiceTests
 
         Assert.Throws<InvalidOperationException>(() => settings.IsModuleEnabled("keep-awake"));
         Assert.Throws<InvalidOperationException>(() => settings.LastSelectedModuleId);
+        Assert.Throws<InvalidOperationException>(() => settings.StartWithWindows);
+        Assert.Throws<InvalidOperationException>(() => settings.SetStartWithWindows(true));
         settings.Load();
         Assert.Throws<ArgumentException>(() => settings.SetModuleEnabled("Not Valid", true));
         Assert.Throws<ArgumentException>(() => settings.SetBoolean("keep-awake", "bad-key", true));
@@ -127,8 +129,9 @@ public class SettingsServiceTests
     {
         const string json = """
             {
-              "schemaVersion": 2,
+              "schemaVersion": 3,
               "lastSelectedModuleId": "keep-awake",
+              "startWithWindows": true,
               "modules": {
                 "keep-awake": {
                   "enabled": true,
@@ -147,6 +150,7 @@ public class SettingsServiceTests
         Assert.Equal(0, store.WriteCount);
         Assert.Equal(json, store.Contents);
         Assert.Equal("keep-awake", settings.LastSelectedModuleId);
+        Assert.True(settings.StartWithWindows);
         Assert.True(settings.IsModuleEnabled("keep-awake"));
         Assert.False(settings.GetBoolean("keep-awake", "keepDisplayOn", true));
     }
@@ -221,7 +225,8 @@ public class SettingsServiceTests
         Assert.True(settings.IsModuleEnabled("keep-awake"));
         Assert.True(settings.IsModuleEnabled("clipboard-history"));
         Assert.True(settings.GetBoolean("keep-awake", "keepDisplayOn", false));
-        Assert.Contains("\"schemaVersion\": 2", store.Contents, StringComparison.Ordinal);
+        Assert.Contains("\"schemaVersion\": 3", store.Contents, StringComparison.Ordinal);
+        Assert.False(settings.StartWithWindows);
         Assert.Null(settings.LastSelectedModuleId);
         Assert.DoesNotContain("enabledModules", store.Contents, StringComparison.Ordinal);
         Assert.Contains("\"theme\": \"forge\"", store.Contents, StringComparison.Ordinal);
@@ -256,7 +261,9 @@ public class SettingsServiceTests
         Assert.True(settings.IsModuleEnabled("keep-awake"));
         Assert.True(settings.GetBoolean("keep-awake", "keepDisplayOn", false));
         using var saved = JsonDocument.Parse(store.Contents!);
-        Assert.Equal(2, saved.RootElement.GetProperty("schemaVersion").GetInt32());
+        Assert.Equal(3, saved.RootElement.GetProperty("schemaVersion").GetInt32());
+        Assert.False(settings.StartWithWindows);
+        Assert.False(saved.RootElement.GetProperty("startWithWindows").GetBoolean());
         Assert.Equal("forge", saved.RootElement.GetProperty("theme").GetString());
         Assert.Equal("clipboard-history", saved.RootElement.GetProperty("lastSelectedModuleId").GetString());
         Assert.True(saved.RootElement.GetProperty("modules").GetProperty("keep-awake").GetProperty("enabled").GetBoolean());
@@ -267,7 +274,7 @@ public class SettingsServiceTests
     {
         const string json = """
             {
-              "schemaVersion": 2,
+              "schemaVersion": 3,
               "lastSelectedModuleId": "Not Valid",
               "modules": {}
             }
@@ -280,6 +287,74 @@ public class SettingsServiceTests
         Assert.Equal(0, store.WriteCount);
         Assert.Equal(json, store.Contents);
         Assert.Null(settings.LastSelectedModuleId);
+        Assert.False(settings.StartWithWindows);
+    }
+
+    [Fact]
+    public void Start_with_windows_is_off_by_default_and_round_trips()
+    {
+        var (settings, store) = SettingsFactory.Create();
+        Assert.False(settings.StartWithWindows);
+        Assert.Equal(0, store.WriteCount);
+
+        settings.SetStartWithWindows(true);
+        settings.Save();
+
+        Assert.Contains("\"startWithWindows\": true", store.Contents, StringComparison.Ordinal);
+        var (reloaded, _) = SettingsFactory.Create(store.Contents);
+        Assert.True(reloaded.StartWithWindows);
+    }
+
+    [Fact]
+    public void A_schema_v2_file_is_migrated_and_start_with_windows_defaults_off()
+    {
+        var store = new MemorySettingsStore
+        {
+            Contents = """
+                {
+                  "schemaVersion": 2,
+                  "theme": "forge",
+                  "lastSelectedModuleId": "keep-awake",
+                  "modules": {
+                    "keep-awake": { "enabled": true, "settings": {} }
+                  }
+                }
+                """
+        };
+        var settings = new SettingsService(store);
+
+        settings.Load();
+
+        Assert.Equal(1, store.WriteCount);
+        Assert.Equal(SettingsSchema.Current, settings.SchemaVersion);
+        Assert.False(settings.StartWithWindows);
+        Assert.Equal("keep-awake", settings.LastSelectedModuleId);
+        Assert.True(settings.IsModuleEnabled("keep-awake"));
+        using var saved = JsonDocument.Parse(store.Contents!);
+        Assert.Equal(3, saved.RootElement.GetProperty("schemaVersion").GetInt32());
+        Assert.False(saved.RootElement.GetProperty("startWithWindows").GetBoolean());
+        Assert.Equal("forge", saved.RootElement.GetProperty("theme").GetString());
+        Assert.Equal("keep-awake", saved.RootElement.GetProperty("lastSelectedModuleId").GetString());
+    }
+
+    [Fact]
+    public void A_current_file_with_an_unusable_start_with_windows_value_loads_off_and_is_not_rewritten()
+    {
+        const string json = """
+            {
+              "schemaVersion": 3,
+              "startWithWindows": "yes",
+              "modules": {}
+            }
+            """;
+        var store = new MemorySettingsStore { Contents = json };
+        var settings = new SettingsService(store);
+
+        settings.Load();
+
+        Assert.Equal(0, store.WriteCount);
+        Assert.Equal(json, store.Contents);
+        Assert.False(settings.StartWithWindows);
     }
 
     private static (Exception Error, MemorySettingsStore Store) LoadFailure(string json)

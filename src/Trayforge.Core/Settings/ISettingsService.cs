@@ -19,6 +19,19 @@ public interface ISettingsService : ISettingsReader
     /// </summary>
     void SetLastSelectedModuleId(string moduleId);
 
+    /// <summary>
+    /// Whether Trayforge should register itself to start when the user signs in to Windows.
+    /// Off until the user turns it on.
+    /// </summary>
+    bool StartWithWindows { get; }
+
+    /// <summary>
+    /// Stores whether Trayforge should start at sign-in.
+    /// Does not write the store and does not touch the Run key; call <see cref="Save"/>
+    /// and apply the registration separately.
+    /// </summary>
+    void SetStartWithWindows(bool enabled);
+
     void Load();
 
     void Save();

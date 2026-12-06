@@ -19,7 +19,8 @@ public sealed class SettingsMigrator
         : this(SettingsSchema.Current, new ISettingsMigration[]
         {
             new LegacyEnabledModulesMigration(),
-            new LastSelectedModuleMigration()
+            new LastSelectedModuleMigration(),
+            new StartWithWindowsMigration()
         })
     {
     }

@@ -1,3 +1,5 @@
+using System.IO;
+using System.Security;
 using System.Windows;
 using System.Windows.Threading;
 using Trayforge.Core;
@@ -20,6 +22,7 @@ public partial class App : Application
     private ModuleHost? _host;
     private ModuleController? _modules;
     private SettingsService? _settings;
+    private WindowsStartup? _startup;
     private SettingsWindow? _settingsWindow;
     private bool _exiting;
 
@@ -43,6 +46,7 @@ public partial class App : Application
         var store = new JsonSettingsStore(settingsPath);
         var settings = new SettingsService(store);
         var firstRun = !store.Exists;
+        var settingsReadable = true;
 
         try
         {
@@ -50,6 +54,8 @@ public partial class App : Application
         }
         catch (SettingsException ex)
         {
+            // Leave the Run key alone. Defaults would remove a startup entry the unreadable file still asks for.
+            settingsReadable = false;
             MessageBox.Show(
                 "Trayforge couldn't read settings."
                 + Environment.NewLine + Environment.NewLine
@@ -83,6 +89,25 @@ public partial class App : Application
         }
 
         _settings = settings;
+        _startup = new WindowsStartup(settings, new CurrentUserRunKey(), ProgramPath());
+        if (settingsReadable)
+        {
+            try
+            {
+                _startup.ApplySavedSetting();
+            }
+            catch (Exception ex) when (IsStartupFailure(ex))
+            {
+                MessageBox.Show(
+                    "Trayforge couldn't update the startup entry."
+                    + Environment.NewLine + Environment.NewLine
+                    + ex.Message,
+                    "Trayforge",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+        }
+
         var registry = new ModuleRegistry();
         registry.Register(new KeepAwakeModuleFactory(new Win32PowerRequest()));
 
@@ -139,7 +164,7 @@ public partial class App : Application
 
     private void ShowSettings()
     {
-        if (_exiting || _modules is null || _settings is null)
+        if (_exiting || _modules is null || _settings is null || _startup is null)
         {
             return;
         }
@@ -150,7 +175,7 @@ public partial class App : Application
             return;
         }
 
-        _settingsWindow = new SettingsWindow(_modules, _settings, Quit, new ExplorerFileSelector());
+        _settingsWindow = new SettingsWindow(_modules, _settings, Quit, new ExplorerFileSelector(), _startup);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
         BringToFront(_settingsWindow);
@@ -199,6 +224,25 @@ public partial class App : Application
         _settingsWindow?.Close();
         Shutdown();
     }
+
+    private static string ProgramPath()
+    {
+        var path = Environment.ProcessPath;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            throw new InvalidOperationException("Trayforge couldn't find its own program path.");
+        }
+
+        return path;
+    }
+
+    private static bool IsStartupFailure(Exception exception)
+        => exception is ArgumentException
+            or InvalidOperationException
+            or IOException
+            or PlatformNotSupportedException
+            or UnauthorizedAccessException
+            or SecurityException;
 
     private bool TryAcquireInstance()
     {

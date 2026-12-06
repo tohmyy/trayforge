@@ -62,7 +62,7 @@ public class SettingsWindowStateTests
 
         const string stored = """
             {
-              "schemaVersion": 2,
+              "schemaVersion": 3,
               "lastSelectedModuleId": "retired-module",
               "modules": {}
             }
@@ -76,7 +76,7 @@ public class SettingsWindowStateTests
 
         var (omitted, _) = SettingsFactory.Create("""
             {
-              "schemaVersion": 2,
+              "schemaVersion": 3,
               "modules": {
                 "keep-awake": { "enabled": true, "settings": {} }
               }

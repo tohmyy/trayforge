@@ -38,7 +38,7 @@ The shell is a .NET 8 WPF application. WPF provides the settings window, and the
 
 - **Trayforge.Core** defines `ITrayModule`, `IModuleFactory`, the registry, and the host. The host calls `Create` only for modules that are enabled.
 - **Settings** are a versioned JSON document. `SettingsService` loads, saves, and migrates older documents. Saves replace the file atomically.
-- **Trayforge.App** is the tray icon and the settings window. Changes apply immediately. Closing the window leaves the icon running. A second process does not start another copy; it asks the running instance to open settings.
+- **Trayforge.App** is the tray icon and the settings window. Changes apply immediately. Closing the window leaves the icon running. A second process does not start another copy; it asks the running instance to open settings. Start with Windows is off until you turn it on; that checkbox registers or removes a per-user Run value.
 - **Trayforge.Modules.KeepAwake** calls `SetThreadExecutionState` while it is on. The request ends when you turn the module off or quit Trayforge. Its setting, "Keep the display on", is off by default, so the screen can still sleep.
 
 Built-in modules are compiled into the application. "Not loaded" means Trayforge does not create the module object and does not start its work. Loading optional assemblies only when their module is enabled is a later roadmap item.
@@ -73,8 +73,9 @@ CI runs restore, build, and test on `windows-latest` for pull requests and for p
 
 ```json
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "lastSelectedModuleId": "keep-awake",
+  "startWithWindows": false,
   "modules": {
     "keep-awake": {
       "enabled": true,
@@ -91,6 +92,8 @@ A document written by an older build is migrated on load. A document from a newe
 The settings window can export this document to a JSON file, or import one. Import asks before it replaces the current settings. A corrupt file, or a file from a newer Trayforge, is refused, and both the running settings and the file on disk stay as they were.
 
 The window remembers the module you had selected (`lastSelectedModuleId`) and selects it again the next time it opens. If that module is missing, it selects the first one. Open folder opens the Trayforge settings folder in File Explorer with `settings.json` selected.
+
+Start with Windows is off until you turn it on in the settings window. When it is on, Trayforge registers a per-user Run value so it opens when you sign in. Turning it off removes that value. The choice is stored as `startWithWindows`.
 
 Module files that are not settings, such as a future clipboard history, belong under `%APPDATA%\Trayforge\modules\<module-id>\`. That folder is created when the module asks for it.
 
