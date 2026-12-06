@@ -56,6 +56,15 @@
                  TextWrapping="Wrap"
                  Foreground="{StaticResource MutedBrush}"
                  Text="Modules that are off are not loaded. Changes apply immediately. Closing this window leaves the tray icon running."/>
+      <CheckBox x:Name="StartWithWindowsToggle"
+                Margin="0,14,0,0"
+                Content="Start with Windows"
+                Cursor="Hand"/>
+      <TextBlock Margin="0,2,0,0"
+                 FontSize="12"
+                 TextWrapping="Wrap"
+                 Foreground="{StaticResource MutedBrush}"
+                 Text="Adds a per-user startup entry so Trayforge opens when you sign in. Off until you turn it on."/>
     </StackPanel>
 
     <Border DockPanel.Dock="Bottom" Background="#FFEFEAE2" Padding="28,12">

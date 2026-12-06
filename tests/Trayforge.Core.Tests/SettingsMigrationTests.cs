@@ -25,6 +25,7 @@ public class SettingsMigrationTests
         Assert.True(result.Upgraded);
         Assert.Equal(SettingsSchema.Current, result.Document["schemaVersion"]!.GetValue<int>());
         Assert.Null(result.Document["lastSelectedModuleId"]);
+        Assert.Null(result.Document["startWithWindows"]);
         Assert.Equal("forge", result.Document["theme"]!.GetValue<string>());
         Assert.Null(result.Document["enabledModules"]);
         Assert.Null(result.Document["moduleSettings"]);
@@ -45,9 +46,10 @@ public class SettingsMigrationTests
     {
         var document = JsonNode.Parse("""
             {
-              "schemaVersion": 2,
+              "schemaVersion": 3,
               "theme": "forge",
               "lastSelectedModuleId": "keep-awake",
+              "startWithWindows": false,
               "modules": {
                 "keep-awake": { "enabled": false, "settings": { "keepDisplayOn": true } }
               }
@@ -59,6 +61,7 @@ public class SettingsMigrationTests
         Assert.False(result.Upgraded);
         Assert.Equal("forge", result.Document["theme"]!.GetValue<string>());
         Assert.Equal("keep-awake", result.Document["lastSelectedModuleId"]!.GetValue<string>());
+        Assert.False(result.Document["startWithWindows"]!.GetValue<bool>());
         Assert.True(result.Document["modules"]!["keep-awake"]!["settings"]!["keepDisplayOn"]!.GetValue<bool>());
     }
 
@@ -79,11 +82,53 @@ public class SettingsMigrationTests
         var result = new SettingsMigrator().Migrate(document);
 
         Assert.True(result.Upgraded);
-        Assert.Equal(2, result.Document["schemaVersion"]!.GetValue<int>());
+        Assert.Equal(3, result.Document["schemaVersion"]!.GetValue<int>());
         Assert.Equal("forge", result.Document["theme"]!.GetValue<string>());
         Assert.Equal("clipboard-history", result.Document["lastSelectedModuleId"]!.GetValue<string>());
+        Assert.Null(result.Document["startWithWindows"]);
         Assert.True(result.Document["modules"]!["keep-awake"]!["enabled"]!.GetValue<bool>());
         Assert.True(result.Document["modules"]!["keep-awake"]!["settings"]!["keepDisplayOn"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public void Schema_v2_keeps_start_with_windows_when_it_is_a_boolean()
+    {
+        var document = JsonNode.Parse("""
+            {
+              "schemaVersion": 2,
+              "theme": "forge",
+              "lastSelectedModuleId": "keep-awake",
+              "startWithWindows": true,
+              "modules": {
+                "keep-awake": { "enabled": true, "settings": { "keepDisplayOn": false } }
+              }
+            }
+            """)!.AsObject();
+
+        var result = new SettingsMigrator().Migrate(document);
+
+        Assert.True(result.Upgraded);
+        Assert.Equal(3, result.Document["schemaVersion"]!.GetValue<int>());
+        Assert.Equal("forge", result.Document["theme"]!.GetValue<string>());
+        Assert.Equal("keep-awake", result.Document["lastSelectedModuleId"]!.GetValue<string>());
+        Assert.True(result.Document["startWithWindows"]!.GetValue<bool>());
+        Assert.True(result.Document["modules"]!["keep-awake"]!["enabled"]!.GetValue<bool>());
+        Assert.False(result.Document["modules"]!["keep-awake"]!["settings"]!["keepDisplayOn"]!.GetValue<bool>());
+    }
+
+    [Theory]
+    [InlineData("""{ "schemaVersion": 2, "startWithWindows": "yes", "modules": {} }""")]
+    [InlineData("""{ "schemaVersion": 2, "startWithWindows": 1, "modules": {} }""")]
+    [InlineData("""{ "schemaVersion": 2, "startWithWindows": null, "modules": {} }""")]
+    [InlineData("""{ "schemaVersion": 2, "modules": {} }""")]
+    public void Schema_v2_without_a_boolean_start_with_windows_stays_unset(string json)
+    {
+        var result = new SettingsMigrator().Migrate(JsonNode.Parse(json));
+
+        Assert.True(result.Upgraded);
+        Assert.Equal(3, result.Document["schemaVersion"]!.GetValue<int>());
+        Assert.Null(result.Document["startWithWindows"]);
+        Assert.NotNull(result.Document["modules"]);
     }
 
     [Theory]
@@ -98,6 +143,7 @@ public class SettingsMigrationTests
         Assert.True(result.Upgraded);
         Assert.Equal(SettingsSchema.Current, result.Document["schemaVersion"]!.GetValue<int>());
         Assert.Null(result.Document["lastSelectedModuleId"]);
+        Assert.Null(result.Document["startWithWindows"]);
         Assert.NotNull(result.Document["modules"]);
     }
 

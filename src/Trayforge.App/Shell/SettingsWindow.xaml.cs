@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.IO;
+using System.Security;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
@@ -18,22 +19,30 @@ public partial class SettingsWindow : Window
     private readonly ModuleController _modules;
     private readonly ISettingsService _settings;
     private readonly SettingsWindowState _state;
+    private readonly WindowsStartup _startup;
     private readonly Action _quit;
     private readonly List<ModuleRow> _rows = new();
     private string? _fieldsFor;
     private bool _suppress;
 
-    public SettingsWindow(ModuleController modules, ISettingsService settings, Action quit, IFileExplorer explorer)
+    public SettingsWindow(
+        ModuleController modules,
+        ISettingsService settings,
+        Action quit,
+        IFileExplorer explorer,
+        WindowsStartup startup)
     {
         ArgumentNullException.ThrowIfNull(modules);
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(quit);
         ArgumentNullException.ThrowIfNull(explorer);
+        ArgumentNullException.ThrowIfNull(startup);
 
         InitializeComponent();
         _modules = modules;
         _settings = settings;
         _state = new SettingsWindowState(settings, explorer);
+        _startup = startup;
         _quit = quit;
 
         var version = typeof(App).Assembly.GetName().Version;
@@ -56,6 +65,9 @@ public partial class SettingsWindow : Window
         };
         EnableToggle.Checked += OnEnableChanged;
         EnableToggle.Unchecked += OnEnableChanged;
+        StartWithWindowsToggle.Checked += OnStartWithWindowsChanged;
+        StartWithWindowsToggle.Unchecked += OnStartWithWindowsChanged;
+        SyncStartWithWindows();
         OpenFolderButton.Click += (_, _) => OpenSettingsFolder();
         ImportButton.Click += (_, _) => ImportSettings();
         ExportButton.Click += (_, _) => ExportSettings();
@@ -76,6 +88,64 @@ public partial class SettingsWindow : Window
 
         Refresh();
     }
+
+    private void OnStartWithWindowsChanged(object sender, RoutedEventArgs e)
+    {
+        if (_suppress)
+        {
+            return;
+        }
+
+        try
+        {
+            _startup.SetEnabled(StartWithWindowsToggle.IsChecked == true);
+        }
+        catch (Exception ex) when (ex is SettingsException || IsStartupFailure(ex))
+        {
+            MessageBox.Show(
+                this,
+                "Couldn't update Start with Windows." + Environment.NewLine + Environment.NewLine + ex.Message,
+                "Trayforge",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            SyncStartWithWindows();
+        }
+    }
+
+    private void SyncStartWithWindows()
+    {
+        var suppressed = _suppress;
+        _suppress = true;
+        StartWithWindowsToggle.IsChecked = _startup.IsEnabled;
+        _suppress = suppressed;
+    }
+
+    private void ApplyStartupRegistration()
+    {
+        try
+        {
+            _startup.ApplySavedSetting();
+        }
+        catch (Exception ex) when (IsStartupFailure(ex))
+        {
+            MessageBox.Show(
+                this,
+                "Settings were imported, but Start with Windows could not be updated."
+                + Environment.NewLine + Environment.NewLine
+                + ex.Message,
+                "Trayforge",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+    }
+
+    private static bool IsStartupFailure(Exception exception)
+        => exception is ArgumentException
+            or InvalidOperationException
+            or IOException
+            or PlatformNotSupportedException
+            or UnauthorizedAccessException
+            or SecurityException;
 
     private void OnEnableChanged(object sender, RoutedEventArgs e)
     {
@@ -467,6 +537,8 @@ public partial class SettingsWindow : Window
         try
         {
             _modules.ImportDocument(json);
+            SyncStartWithWindows();
+            ApplyStartupRegistration();
         }
         catch (SettingsException ex)
         {
