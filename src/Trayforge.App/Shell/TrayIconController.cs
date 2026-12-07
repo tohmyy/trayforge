@@ -2,6 +2,7 @@ using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
 using Trayforge.Core.Modules;
+using Trayforge.Core.Shell;
 
 namespace Trayforge.Shell;
 
@@ -119,8 +120,7 @@ internal sealed class TrayIconController : IDisposable
         _menu.Items.Add(new ToolStripSeparator());
         foreach (var snapshot in _snapshots())
         {
-            var label = snapshot.Fault is null ? snapshot.Name : snapshot.Name + " (failed)";
-            var item = new ToolStripMenuItem(label)
+            var item = new ToolStripMenuItem(TrayMenuLabel.Format(snapshot))
             {
                 Checked = snapshot.IsEnabledInSettings
             };

@@ -1,4 +1,5 @@
 using Trayforge.Core.Modules;
+using Trayforge.Core.Shell;
 using Trayforge.Core.Tests.Support;
 
 namespace Trayforge.Core.Tests;
@@ -77,6 +78,94 @@ public class ModuleHostTests
         Assert.True(badSnapshot.IsEnabledInSettings);
         Assert.Equal(1, failed!.DisposeCalls);
         Assert.True(snapshots.Single(snapshot => snapshot.Id == "good-one").IsActive);
+    }
+
+    [Fact]
+    public void Retry_starts_a_module_that_failed_once_and_leaves_the_others_alone()
+    {
+        var attempts = 0;
+        FakeModule? failed = null;
+        FakeModule? recovered = null;
+        var flaky = new FakeFactory("flaky", "Flaky", "Fails once.", () =>
+        {
+            attempts++;
+            var module = new FakeModule("flaky", "Flaky", "Fails once.");
+            if (attempts == 1)
+            {
+                module.ThrowOnEnable = true;
+                failed = module;
+            }
+            else
+            {
+                recovered = module;
+            }
+
+            return module;
+        });
+        var steady = new FakeFactory("steady", "Steady", "Already running.");
+        var waiting = new FakeFactory("waiting", "Waiting", "Enabled, but not started.");
+        using var host = Host(out var settings, flaky, steady, waiting);
+        var controller = new ModuleController(host, settings);
+        settings.SetModuleEnabled("flaky", true);
+        settings.SetModuleEnabled("steady", true);
+        host.Apply();
+        settings.SetModuleEnabled("waiting", true);
+
+        var before = host.GetSnapshots().Single(snapshot => snapshot.Id == "flaky");
+        Assert.False(before.IsLoaded);
+        Assert.False(before.IsActive);
+        Assert.Equal("enable failed", before.Fault);
+        Assert.Equal("Flaky (failed: enable failed)", TrayMenuLabel.Format(before));
+        Assert.Equal(1, failed!.DisposeCalls);
+        Assert.Equal(1, steady.CreateCalls);
+        Assert.Equal(0, waiting.CreateCalls);
+
+        var notifications = 0;
+        controller.Changed += (_, _) => notifications++;
+        controller.Retry("flaky");
+
+        var after = controller.GetSnapshots().Single(snapshot => snapshot.Id == "flaky");
+        Assert.True(after.IsLoaded);
+        Assert.True(after.IsActive);
+        Assert.Null(after.Fault);
+        Assert.Equal("Flaky", TrayMenuLabel.Format(after));
+        Assert.NotSame(failed, recovered);
+        Assert.True(recovered!.IsActive);
+        Assert.Equal(0, recovered.DisposeCalls);
+        Assert.Equal(2, flaky.CreateCalls);
+        Assert.Equal(1, steady.CreateCalls);
+        Assert.Equal(0, waiting.CreateCalls);
+        Assert.True(controller.GetSnapshots().Single(snapshot => snapshot.Id == "steady").IsActive);
+        Assert.False(controller.GetSnapshots().Single(snapshot => snapshot.Id == "waiting").IsLoaded);
+        Assert.Equal(1, notifications);
+
+        controller.Retry("flaky");
+
+        Assert.Equal(2, flaky.CreateCalls);
+        Assert.Equal(1, steady.CreateCalls);
+        Assert.Equal(0, waiting.CreateCalls);
+        Assert.Equal(2, notifications);
+    }
+
+    [Fact]
+    public void Retry_does_not_start_a_module_that_is_off_or_unknown()
+    {
+        var stopped = new FakeModule("alpha", "Alpha", "Stops badly.") { ThrowOnDisable = true };
+        var factory = new FakeFactory("alpha", "Alpha", "Stops badly.", () => stopped);
+        using var host = Host(out var settings, factory);
+        settings.SetModuleEnabled("alpha", true);
+        host.Apply();
+        settings.SetModuleEnabled("alpha", false);
+        host.Apply();
+
+        host.Retry("alpha");
+        host.Retry("not-installed");
+
+        Assert.Equal(1, factory.CreateCalls);
+        var snapshot = host.GetSnapshots().Single();
+        Assert.False(snapshot.IsLoaded);
+        Assert.False(snapshot.IsEnabledInSettings);
+        Assert.Equal("disable failed", snapshot.Fault);
     }
 
     [Fact]

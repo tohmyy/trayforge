@@ -71,6 +71,7 @@ public partial class SettingsWindow : Window
         OpenFolderButton.Click += (_, _) => OpenSettingsFolder();
         ImportButton.Click += (_, _) => ImportSettings();
         ExportButton.Click += (_, _) => ExportSettings();
+        RetryButton.Click += (_, _) => RetrySelectedModule();
         QuitButton.Click += (_, _) => _quit();
         _modules.Changed += OnModulesChanged;
         Closed += (_, _) => _modules.Changed -= OnModulesChanged;
@@ -169,6 +170,21 @@ public partial class SettingsWindow : Window
             MessageBox.Show(this, ex.Message, "Trayforge", MessageBoxButton.OK, MessageBoxImage.Warning);
             ShowModule(row, rebuildFields: false);
         }
+    }
+
+    private void RetrySelectedModule()
+    {
+        if (_suppress || ModuleList.SelectedItem is not ModuleRow row)
+        {
+            return;
+        }
+
+        if (row.Fault is null || !row.IsEnabledInSettings || row.IsLoaded)
+        {
+            return;
+        }
+
+        _modules.Retry(row.Id);
     }
 
     private void Refresh()
@@ -286,6 +302,10 @@ public partial class SettingsWindow : Window
     {
         DetailName.Text = row.Name;
         DetailDescription.Text = row.Description;
+        RetryButton.Visibility = row.Fault is not null && row.IsEnabledInSettings && !row.IsLoaded
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
         if (row.Fault is not null)
         {
             DetailStatus.Text = row.Fault;

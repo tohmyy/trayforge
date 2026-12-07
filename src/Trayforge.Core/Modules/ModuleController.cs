@@ -33,6 +33,16 @@ public sealed class ModuleController
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>
+    /// Starts <paramref name="moduleId"/> when it is enabled and not loaded, then notifies listeners.
+    /// A module that is off or already running is left alone, and so is every other module.
+    /// </summary>
+    public void Retry(string moduleId)
+    {
+        _host.Retry(moduleId);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
     public void SetBoolean(string moduleId, string key, bool value)
     {
         _settings.SetBoolean(moduleId, key, value);
