@@ -2,8 +2,9 @@ namespace Trayforge.Core.Modules;
 
 /// <summary>
 /// Starts the modules that settings mark as enabled and leaves every other module unloaded.
-/// A failed module is discarded and reported on its snapshot; the next <see cref="Apply"/> tries again.
-/// Module code must not call back into the host.
+/// A failed module is discarded and reported on its snapshot. The next <see cref="Apply"/>
+/// tries every enabled module that is not loaded. <see cref="Retry"/> tries only the module
+/// it is given. Module code must not call back into the host.
 /// </summary>
 public sealed class ModuleHost : IDisposable
 {
@@ -57,6 +58,31 @@ public sealed class ModuleHost : IDisposable
         {
             ThrowIfDisposed();
             ApplyUnlocked(enabled);
+        }
+    }
+
+    /// <summary>
+    /// Starts <paramref name="moduleId"/> again when it is enabled and not loaded.
+    /// Modules that are off, unknown, or already running stay as they are, and no other
+    /// module is started or stopped. A failure is stored on this module's snapshot.
+    /// </summary>
+    public void Retry(string moduleId)
+    {
+        ModuleIds.ThrowIfInvalid(moduleId);
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            if (!_byId.TryGetValue(moduleId, out var factory))
+            {
+                return;
+            }
+
+            if (!_settings.IsModuleEnabled(moduleId) || _running.ContainsKey(moduleId))
+            {
+                return;
+            }
+
+            StartUnlocked(factory);
         }
     }
 

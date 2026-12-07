@@ -26,6 +26,8 @@ internal sealed class ModuleRow : INotifyPropertyChanged
 
     public bool IsEnabledInSettings { get; private set; }
 
+    public bool IsLoaded { get; private set; }
+
     public bool IsActive { get; private set; }
 
     public string? Fault { get; private set; }
@@ -35,6 +37,7 @@ internal sealed class ModuleRow : INotifyPropertyChanged
     public void Apply(ModuleSnapshot snapshot)
     {
         IsEnabledInSettings = snapshot.IsEnabledInSettings;
+        IsLoaded = snapshot.IsLoaded;
         IsActive = snapshot.IsActive;
         Fault = snapshot.Fault;
         StatusText = snapshot.Fault is not null ? "Failed" : snapshot.IsActive ? "Running" : "Off";

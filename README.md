@@ -36,9 +36,9 @@ The shell is a .NET 8 WPF application. WPF provides the settings window, and the
 
 ## How it fits together
 
-- **Trayforge.Core** defines `ITrayModule`, `IModuleFactory`, the registry, and the host. The host calls `Create` only for modules that are enabled.
+- **Trayforge.Core** defines `ITrayModule`, `IModuleFactory`, the registry, and the host. The host calls `Create` only for modules that are enabled. If a module fails to start or stop, the host records the fault, leaves that module unloaded, and keeps running the others.
 - **Settings** are a versioned JSON document. `SettingsService` loads, saves, and migrates older documents. Saves replace the file atomically.
-- **Trayforge.App** is the tray icon and the settings window. Changes apply immediately. Closing the window leaves the icon running. A second process does not start another copy; it asks the running instance to open settings. Start with Windows is off until you turn it on; that checkbox registers or removes a per-user Run value.
+- **Trayforge.App** is the tray icon and the settings window. Changes apply immediately. Closing the window leaves the icon running. A second process does not start another copy; it asks the running instance to open settings. Start with Windows is off until you turn it on; that checkbox registers or removes a per-user Run value. A module that failed shows a short fault in the tray menu. Settings offers Retry, which starts that module again and leaves the others as they are.
 - **Trayforge.Modules.KeepAwake** calls `SetThreadExecutionState` while it is on. The request ends when you turn the module off or quit Trayforge. Its setting, "Keep the display on", is off by default, so the screen can still sleep.
 
 Built-in modules are compiled into the application. "Not loaded" means Trayforge does not create the module object and does not start its work. Loading optional assemblies only when their module is enabled is a later roadmap item.
