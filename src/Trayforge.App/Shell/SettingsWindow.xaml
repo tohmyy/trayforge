@@ -3,9 +3,9 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Trayforge Settings"
         Width="800"
-        Height="560"
+        Height="700"
         MinWidth="680"
-        MinHeight="460"
+        MinHeight="560"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource PaperBrush}"
         Foreground="{StaticResource InkBrush}"
@@ -117,6 +117,73 @@
       </Grid>
     </Border>
 
+    <Border DockPanel.Dock="Bottom"
+            Margin="28,0,28,12"
+            Height="152"
+            Background="{StaticResource CardBrush}"
+            BorderBrush="{StaticResource LineBrush}"
+            BorderThickness="1"
+            CornerRadius="12"
+            Padding="16,12">
+      <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" LastChildFill="True">
+          <TextBlock Text="Activity" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          <TextBlock Margin="8,0,0,0"
+                     VerticalAlignment="Center"
+                     FontSize="12"
+                     Foreground="{StaticResource MutedBrush}"
+                     Text="Newest first. This session only."/>
+        </DockPanel>
+        <Grid>
+          <TextBlock x:Name="ActivityEmpty"
+                     Text="No activity yet."
+                     FontSize="12"
+                     Foreground="{StaticResource MutedBrush}"/>
+          <ScrollViewer x:Name="ActivityScroll"
+                        VerticalScrollBarVisibility="Auto"
+                        HorizontalScrollBarVisibility="Disabled"
+                        Visibility="Collapsed">
+            <ItemsControl x:Name="ActivityList"
+                          Width="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Grid Margin="0,1,0,4">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="68"/>
+                      <ColumnDefinition Width="132"/>
+                      <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding TimeText}"
+                               FontSize="12"
+                               Foreground="{StaticResource MutedBrush}"
+                               VerticalAlignment="Top"/>
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding ModuleLabel}"
+                               Margin="0,0,8,0"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Top"/>
+                    <TextBlock x:Name="MessageText"
+                               Grid.Column="2"
+                               Text="{Binding Message}"
+                               FontSize="12"
+                               TextWrapping="Wrap"
+                               Foreground="{StaticResource InkBrush}"/>
+                  </Grid>
+                  <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding IsError}" Value="True">
+                      <Setter TargetName="MessageText" Property="Foreground" Value="{StaticResource DangerBrush}"/>
+                    </DataTrigger>
+                  </DataTemplate.Triggers>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+      </DockPanel>
+    </Border>
+
     <TextBlock x:Name="UnknownNotice"
                DockPanel.Dock="Bottom"
                Margin="28,0,28,8"
@@ -124,7 +191,7 @@
                Foreground="{StaticResource DangerBrush}"
                Visibility="Collapsed"/>
 
-    <Grid Margin="28,0,28,16">
+    <Grid Margin="28,0,28,12">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="300"/>
         <ColumnDefinition Width="16"/>

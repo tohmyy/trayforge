@@ -205,6 +205,46 @@ public class ModuleHostTests
     }
 
     [Fact]
+    public void Start_stop_settings_changes_and_errors_are_recorded_newest_first()
+    {
+        var bad = new FakeFactory("bad-one", "Bad", "Fails to start.", () =>
+            new FakeModule("bad-one", "Bad", "Fails to start.") { ThrowOnEnable = true });
+        var alphaModule = new FakeModule("alpha", "Alpha", "Runs.")
+        {
+            ThrowOnDisable = true,
+            DuringEnable = context => context.Log.Info(context.ModuleId, "alpha is up")
+        };
+        var alpha = new FakeFactory("alpha", "Alpha", "Runs.", () => alphaModule);
+        var log = new ActivityLog(20);
+        using var host = Host(out var settings, log, bad, alpha);
+        settings.SetModuleEnabled("bad-one", true);
+        settings.SetModuleEnabled("alpha", true);
+
+        host.Apply();
+        host.NotifySettingsChanged("alpha");
+        settings.SetModuleEnabled("bad-one", false);
+        settings.SetModuleEnabled("alpha", false);
+        host.Apply();
+
+        Assert.Equal(
+            new[]
+            {
+                "alpha|Module failed while stopping. InvalidOperationException: disable failed|True",
+                "alpha|Module stopped.|False",
+                "alpha|Module settings changed.|False",
+                "alpha|Module started.|False",
+                "alpha|alpha is up|False",
+                "bad-one|Module failed to start. InvalidOperationException: enable failed|True"
+            },
+            log.GetEntries().Select(entry => entry.ModuleId + "|" + entry.Message + "|" + entry.IsError).ToArray());
+
+        var count = log.GetEntries().Count;
+        host.NotifySettingsChanged("bad-one");
+        host.NotifySettingsChanged("alpha");
+        Assert.Equal(count, log.GetEntries().Count);
+    }
+
+    [Fact]
     public void Unknown_enabled_ids_are_reported_and_do_not_throw()
     {
         var log = new ListModuleLog();
@@ -262,7 +302,7 @@ public class ModuleHostTests
 
     private static ModuleHost Host(
         out Settings.SettingsService settings,
-        ListModuleLog log,
+        IModuleLog log,
         params IModuleFactory[] factories)
     {
         var (service, _) = SettingsFactory.Create();
