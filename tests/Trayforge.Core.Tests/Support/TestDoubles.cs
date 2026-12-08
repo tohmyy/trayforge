@@ -81,10 +81,13 @@ internal sealed class FakeModule : ITrayModule
 
     public IModuleContext? LastContext { get; private set; }
 
+    public Action<IModuleContext>? DuringEnable { get; set; }
+
     public void Enable(IModuleContext context)
     {
         EnableCalls++;
         LastContext = context;
+        DuringEnable?.Invoke(context);
         if (ThrowOnEnable)
         {
             throw new InvalidOperationException("enable failed");

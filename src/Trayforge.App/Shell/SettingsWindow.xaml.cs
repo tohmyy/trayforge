@@ -20,6 +20,7 @@ public partial class SettingsWindow : Window
     private readonly ISettingsService _settings;
     private readonly SettingsWindowState _state;
     private readonly WindowsStartup _startup;
+    private readonly ActivityLog _activity;
     private readonly Action _quit;
     private readonly List<ModuleRow> _rows = new();
     private string? _fieldsFor;
@@ -30,19 +31,22 @@ public partial class SettingsWindow : Window
         ISettingsService settings,
         Action quit,
         IFileExplorer explorer,
-        WindowsStartup startup)
+        WindowsStartup startup,
+        ActivityLog activity)
     {
         ArgumentNullException.ThrowIfNull(modules);
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(quit);
         ArgumentNullException.ThrowIfNull(explorer);
         ArgumentNullException.ThrowIfNull(startup);
+        ArgumentNullException.ThrowIfNull(activity);
 
         InitializeComponent();
         _modules = modules;
         _settings = settings;
         _state = new SettingsWindowState(settings, explorer);
         _startup = startup;
+        _activity = activity;
         _quit = quit;
 
         var version = typeof(App).Assembly.GetName().Version;
@@ -74,9 +78,15 @@ public partial class SettingsWindow : Window
         RetryButton.Click += (_, _) => RetrySelectedModule();
         QuitButton.Click += (_, _) => _quit();
         _modules.Changed += OnModulesChanged;
-        Closed += (_, _) => _modules.Changed -= OnModulesChanged;
+        _activity.Changed += OnActivityChanged;
+        Closed += (_, _) =>
+        {
+            _modules.Changed -= OnModulesChanged;
+            _activity.Changed -= OnActivityChanged;
+        };
 
         Refresh();
+        RefreshActivity();
     }
 
     private void OnModulesChanged(object? sender, EventArgs e)
@@ -88,6 +98,53 @@ public partial class SettingsWindow : Window
         }
 
         Refresh();
+    }
+
+    private void OnActivityChanged(object? sender, EventArgs e)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.Invoke(RefreshActivity);
+            return;
+        }
+
+        RefreshActivity();
+    }
+
+    private void RefreshActivity()
+    {
+        var entries = _activity.GetEntries();
+        if (entries.Count == 0)
+        {
+            ActivityEmpty.Visibility = Visibility.Visible;
+            ActivityScroll.Visibility = Visibility.Collapsed;
+            ActivityList.ItemsSource = null;
+            return;
+        }
+
+        var rows = new ActivityRow[entries.Count];
+        for (var index = 0; index < entries.Count; index++)
+        {
+            rows[index] = new ActivityRow(entries[index], ModuleLabel(entries[index].ModuleId));
+        }
+
+        ActivityEmpty.Visibility = Visibility.Collapsed;
+        ActivityScroll.Visibility = Visibility.Visible;
+        ActivityList.ItemsSource = rows;
+        ActivityScroll.ScrollToHome();
+    }
+
+    private string ModuleLabel(string moduleId)
+    {
+        foreach (var row in _rows)
+        {
+            if (string.Equals(row.Id, moduleId, StringComparison.OrdinalIgnoreCase))
+            {
+                return row.Name;
+            }
+        }
+
+        return moduleId;
     }
 
     private void OnStartWithWindowsChanged(object sender, RoutedEventArgs e)

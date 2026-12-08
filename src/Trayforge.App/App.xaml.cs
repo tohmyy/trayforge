@@ -19,6 +19,7 @@ public partial class App : Application
     private bool _mutexOwned;
     private InstanceLaunch? _launch;
     private TrayIconController? _tray;
+    private ActivityLog? _activity;
     private ModuleHost? _host;
     private ModuleController? _modules;
     private SettingsService? _settings;
@@ -111,7 +112,8 @@ public partial class App : Application
         var registry = new ModuleRegistry();
         registry.Register(new KeepAwakeModuleFactory(new Win32PowerRequest()));
 
-        _host = new ModuleHost(registry, settings, new TraceModuleLog(), TrayforgePaths.ModuleStorageRoot());
+        _activity = new ActivityLog(inner: new TraceModuleLog());
+        _host = new ModuleHost(registry, settings, _activity, TrayforgePaths.ModuleStorageRoot());
         _host.Apply();
         _modules = new ModuleController(_host, settings);
 
@@ -164,7 +166,7 @@ public partial class App : Application
 
     private void ShowSettings()
     {
-        if (_exiting || _modules is null || _settings is null || _startup is null)
+        if (_exiting || _modules is null || _settings is null || _startup is null || _activity is null)
         {
             return;
         }
@@ -175,7 +177,7 @@ public partial class App : Application
             return;
         }
 
-        _settingsWindow = new SettingsWindow(_modules, _settings, Quit, new ExplorerFileSelector(), _startup);
+        _settingsWindow = new SettingsWindow(_modules, _settings, Quit, new ExplorerFileSelector(), _startup, _activity);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
         BringToFront(_settingsWindow);

@@ -4,7 +4,8 @@ namespace Trayforge.Core.Modules;
 /// Starts the modules that settings mark as enabled and leaves every other module unloaded.
 /// A failed module is discarded and reported on its snapshot. The next <see cref="Apply"/>
 /// tries every enabled module that is not loaded. <see cref="Retry"/> tries only the module
-/// it is given. Module code must not call back into the host.
+/// it is given. Start, stop, a settings change, and failures are written to <see cref="IModuleLog"/>.
+/// Module code must not call back into the host.
 /// </summary>
 public sealed class ModuleHost : IDisposable
 {
@@ -96,7 +97,13 @@ public sealed class ModuleHost : IDisposable
             _running.TryGetValue(moduleId, out module);
         }
 
-        module?.OnSettingsChanged();
+        if (module is null)
+        {
+            return;
+        }
+
+        module.OnSettingsChanged();
+        _log.Info(moduleId, "Module settings changed.");
     }
 
     public IReadOnlyList<ModuleSnapshot> GetSnapshots()
@@ -223,6 +230,7 @@ public sealed class ModuleHost : IDisposable
         }
 
         _faults.Remove(moduleId);
+        _log.Info(moduleId, "Module stopped.");
         try
         {
             if (module.IsActive)
