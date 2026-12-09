@@ -17,6 +17,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{CC89AA95
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Trayforge.Core.Tests", "tests\Trayforge.Core.Tests\Trayforge.Core.Tests.csproj", "{63E4CEB5-A1AF-4A3B-8877-615C8893FC93}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Trayforge.Modules.ClipboardHistory", "src\Modules\ClipboardHistory\Trayforge.Modules.ClipboardHistory.csproj", "{9D29F423-00F3-4558-B451-8CF06254D387}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -42,6 +44,10 @@ Global
 		{63E4CEB5-A1AF-4A3B-8877-615C8893FC93}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{63E4CEB5-A1AF-4A3B-8877-615C8893FC93}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{63E4CEB5-A1AF-4A3B-8877-615C8893FC93}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9D29F423-00F3-4558-B451-8CF06254D387}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9D29F423-00F3-4558-B451-8CF06254D387}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9D29F423-00F3-4558-B451-8CF06254D387}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9D29F423-00F3-4558-B451-8CF06254D387}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{784F557D-4C49-4458-ABAD-7A2B6B4A74F0} = {187B02C0-C56B-4E49-A595-7B96D392F61C}
@@ -49,5 +55,6 @@ Global
 		{EA9CF3C1-484F-4188-9762-03324211A31F} = {1AC093CF-244D-408F-A8EC-4F9DA34CF787}
 		{3B170DA3-28AE-49BC-91AA-5C773BACFDF5} = {187B02C0-C56B-4E49-A595-7B96D392F61C}
 		{63E4CEB5-A1AF-4A3B-8877-615C8893FC93} = {CC89AA95-2219-4CA2-B1DC-94D48503BB49}
+		{9D29F423-00F3-4558-B451-8CF06254D387} = {1AC093CF-244D-408F-A8EC-4F9DA34CF787}
 	EndGlobalSection
 EndGlobal

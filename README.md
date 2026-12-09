@@ -11,7 +11,7 @@ The idea of a single icon that hosts optional modules was inspired by modular me
 | Module | Status |
 | --- | --- |
 | Keep Awake | Included. Off until you enable it. |
-| Clipboard history | Planned |
+| Clipboard history | Included. Off until you enable it. |
 | Paste as plain text | Planned |
 | Text snippets | Planned |
 | URL cleaner | Planned |
@@ -40,6 +40,7 @@ The shell is a .NET 8 WPF application. WPF provides the settings window, and the
 - **Settings** are a versioned JSON document. `SettingsService` loads, saves, and migrates older documents. Saves replace the file atomically.
 - **Trayforge.App** is the tray icon and the settings window. Changes apply immediately. Closing the window leaves the icon running. A second process does not start another copy; it asks the running instance to open settings. Start with Windows is off until you turn it on; that checkbox registers or removes a per-user Run value. A module that failed shows a short fault in the tray menu. Settings offers Retry, which starts that module again and leaves the others as they are. The settings window lists recent module activity for this session (starts, stops, settings changes, and errors), newest first. That list stays in memory.
 - **Trayforge.Modules.KeepAwake** calls `SetThreadExecutionState` while it is on. The request ends when you turn the module off or quit Trayforge. Its setting, "Keep the display on", is off by default, so the screen can still sleep.
+- **Trayforge.Modules.ClipboardHistory** records plain text you copy while it is on. Entries are stored in the module folder and shown in a small window. Choose an entry to copy it again. Pictures and other non-text data are ignored, and the same text is not recorded twice in a row. The window opens when you turn the module on. If you close it, right-click the tray icon and choose Show clipboard history.
 
 Built-in modules are compiled into the application. "Not loaded" means Trayforge does not create the module object and does not start its work. Loading optional assemblies only when their module is enabled is a later roadmap item.
 
@@ -95,7 +96,7 @@ The window remembers the module you had selected (`lastSelectedModuleId`) and se
 
 Start with Windows is off until you turn it on in the settings window. When it is on, Trayforge registers a per-user Run value so it opens when you sign in. Turning it off removes that value. The choice is stored as `startWithWindows`.
 
-Module files that are not settings, such as a future clipboard history, belong under `%APPDATA%\Trayforge\modules\<module-id>\`. That folder is created when the module asks for it.
+Module files that are not settings, such as clipboard history, belong under `%APPDATA%\Trayforge\modules\<module-id>\`. That folder is created when the module asks for it. Clipboard history writes `history.json` there.
 
 ## Contributing
 

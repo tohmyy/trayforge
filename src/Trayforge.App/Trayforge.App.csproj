@@ -25,6 +25,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Trayforge.Core\Trayforge.Core.csproj" />
     <ProjectReference Include="..\Modules\KeepAwake\Trayforge.Modules.KeepAwake.csproj" />
+    <ProjectReference Include="..\Modules\ClipboardHistory\Trayforge.Modules.ClipboardHistory.csproj" />
   </ItemGroup>
 
   <ItemGroup>
