@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Trayforge.Modules.ClipboardHistory</RootNamespace>
+    <AssemblyName>Trayforge.Modules.ClipboardHistory</AssemblyName>
+    <Description>Clipboard history module for Trayforge. Records plain text copied while the module is on.</Description>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Trayforge.Core\Trayforge.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -6,6 +6,7 @@ using Trayforge.Core;
 using Trayforge.Core.Modules;
 using Trayforge.Core.Settings;
 using Trayforge.Core.Shell;
+using Trayforge.Modules.ClipboardHistory;
 using Trayforge.Modules.KeepAwake;
 using Trayforge.Shell;
 
@@ -25,6 +26,7 @@ public partial class App : Application
     private SettingsService? _settings;
     private WindowsStartup? _startup;
     private SettingsWindow? _settingsWindow;
+    private ClipboardHistoryView? _clipboardHistory;
     private bool _exiting;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -110,14 +112,20 @@ public partial class App : Application
         }
 
         var registry = new ModuleRegistry();
+        var clipboardHistory = new ClipboardHistoryView();
+        _clipboardHistory = clipboardHistory;
         registry.Register(new KeepAwakeModuleFactory(new Win32PowerRequest()));
+        registry.Register(new ClipboardHistoryModuleFactory(
+            new Win32Clipboard(),
+            new Win32ClipboardChangeSource(),
+            clipboardHistory));
 
         _activity = new ActivityLog(inner: new TraceModuleLog());
         _host = new ModuleHost(registry, settings, _activity, TrayforgePaths.ModuleStorageRoot());
         _host.Apply();
         _modules = new ModuleController(_host, settings);
 
-        _tray = new TrayIconController(ShowSettings, ToggleFromTray, Quit, () => _modules.GetSnapshots());
+        _tray = new TrayIconController(ShowSettings, ToggleFromTray, Quit, () => _modules.GetSnapshots(), ClipboardCommands);
         _tray.Show();
         _modules.Changed += (_, _) => _tray.Refresh();
         launch.WhenSignaled(ShowSettingsFromAnyThread);
@@ -139,6 +147,16 @@ public partial class App : Application
         _host = null;
         ReleaseMutex();
         base.OnExit(e);
+    }
+
+    private TrayCommand[] ClipboardCommands()
+    {
+        if (_clipboardHistory is not { CanOpen: true })
+        {
+            return Array.Empty<TrayCommand>();
+        }
+
+        return new[] { new TrayCommand("Show clipboard history", _clipboardHistory.Open) };
     }
 
     private void ShowSettingsFromAnyThread()

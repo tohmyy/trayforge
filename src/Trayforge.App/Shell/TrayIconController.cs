@@ -16,6 +16,7 @@ internal sealed class TrayIconController : IDisposable
     private readonly Action<string> _toggleModule;
     private readonly Action _quit;
     private readonly Func<IReadOnlyList<ModuleSnapshot>> _snapshots;
+    private readonly Func<IReadOnlyList<TrayCommand>> _commands;
     private NotifyIcon? _notifyIcon;
     private ContextMenuStrip? _menu;
     private Icon? _icon;
@@ -25,16 +26,19 @@ internal sealed class TrayIconController : IDisposable
         Action showSettings,
         Action<string> toggleModule,
         Action quit,
-        Func<IReadOnlyList<ModuleSnapshot>> snapshots)
+        Func<IReadOnlyList<ModuleSnapshot>> snapshots,
+        Func<IReadOnlyList<TrayCommand>> commands)
     {
         ArgumentNullException.ThrowIfNull(showSettings);
         ArgumentNullException.ThrowIfNull(toggleModule);
         ArgumentNullException.ThrowIfNull(quit);
         ArgumentNullException.ThrowIfNull(snapshots);
+        ArgumentNullException.ThrowIfNull(commands);
         _showSettings = showSettings;
         _toggleModule = toggleModule;
         _quit = quit;
         _snapshots = snapshots;
+        _commands = commands;
     }
 
     public void Show()
@@ -127,6 +131,12 @@ internal sealed class TrayIconController : IDisposable
             var id = snapshot.Id;
             item.Click += (_, _) => _toggleModule(id);
             _menu.Items.Add(item);
+        }
+
+        foreach (var command in _commands())
+        {
+            var invoke = command.Invoke;
+            _menu.Items.Add(new ToolStripMenuItem(command.Label, null, (_, _) => invoke()));
         }
 
         _menu.Items.Add(new ToolStripSeparator());
