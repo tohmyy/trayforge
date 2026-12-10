@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Trayforge.Core.Modules;
@@ -188,6 +189,26 @@ public sealed class SettingsService : ISettingsService
 
     public void SetBoolean(string moduleId, string key, bool value)
         => SetProperty(moduleId, key, value ? "true" : "false");
+
+    public int GetInteger(string moduleId, string key, int defaultValue)
+    {
+        ModuleIds.ThrowIfInvalid(moduleId);
+        SettingKeys.ThrowIfInvalid(key);
+        lock (_gate)
+        {
+            if (!TryGetProperty(moduleId, key, out var value)
+                || value.ValueKind != JsonValueKind.Number
+                || !value.TryGetInt32(out var number))
+            {
+                return defaultValue;
+            }
+
+            return number;
+        }
+    }
+
+    public void SetInteger(string moduleId, string key, int value)
+        => SetProperty(moduleId, key, value.ToString(CultureInfo.InvariantCulture));
 
     public string? GetString(string moduleId, string key)
     {

@@ -24,6 +24,12 @@ public interface ITrayModule : IDisposable
     /// Implementations re-read settings from <see cref="IModuleContext.Settings"/>.
     /// </summary>
     void OnSettingsChanged();
+
+    /// <summary>
+    /// Runs a settings-section action while this module is active.
+    /// Returns false when <paramref name="key"/> is not one of this module's actions.
+    /// </summary>
+    bool TryRunAction(string key) => false;
 }
 
 /// <summary>
@@ -41,6 +47,14 @@ public interface IModuleFactory
     ModuleSettingsSection SettingsSection { get; }
 
     ITrayModule Create();
+
+    /// <summary>
+    /// Runs a settings-section action while this module is not loaded.
+    /// Returns false when <paramref name="key"/> is not one of this module's actions.
+    /// The host calls this instead of <see cref="ITrayModule.TryRunAction"/> so the action
+    /// still works after the module has been turned off.
+    /// </summary>
+    bool TryRunAction(string key, IModuleContext context) => false;
 }
 
 /// <summary>
@@ -77,6 +91,8 @@ public interface ISettingsReader
     IReadOnlyCollection<string> GetEnabledModuleIds();
 
     bool GetBoolean(string moduleId, string key, bool defaultValue);
+
+    int GetInteger(string moduleId, string key, int defaultValue);
 
     string? GetString(string moduleId, string key);
 }

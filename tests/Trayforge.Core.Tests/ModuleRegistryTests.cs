@@ -51,5 +51,17 @@ public class ModuleRegistryTests
                 new SettingField("same", "One", null, SettingKind.Boolean),
                 new SettingField("same", "Two", null, SettingKind.Text)
             }));
+        Assert.Throws<ArgumentException>(() => new SettingField(
+            "maxEntries",
+            "Maximum",
+            null,
+            SettingKind.Number,
+            intDefault: 0,
+            intMinimum: 1,
+            intMaximum: 10));
+        Assert.Throws<ArgumentException>(() => new ModuleSettingsSection(
+            "History",
+            new[] { new SettingField("clearHistory", "Clear", null, SettingKind.Boolean) },
+            new[] { new SettingAction("clearHistory", "Clear history", null) }));
     }
 }

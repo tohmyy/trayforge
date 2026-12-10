@@ -12,6 +12,8 @@ namespace Trayforge.Modules.ClipboardHistory;
 /// and so is a clipboard with no text. Choosing an entry copies it and, when it
 /// was not already newest, moves that same entry to the front so the clipboard
 /// notification that follows is not stored a second time.
+/// The list keeps at most <see cref="SetMaximumEntries"/> entries. Nothing is pinned,
+/// so the oldest entries are the ones dropped.
 /// </summary>
 public sealed class ClipboardHistoryStore
 {
@@ -29,6 +31,7 @@ public sealed class ClipboardHistoryStore
     private readonly string _directory;
     private readonly IClipboard _clipboard;
     private readonly List<ClipboardHistoryEntry> _entries = new();
+    private int _maxEntries = int.MaxValue;
 
     private ClipboardHistoryStore(string directory, IClipboard clipboard, List<ClipboardHistoryEntry>? entries = null)
     {
@@ -78,6 +81,7 @@ public sealed class ClipboardHistoryStore
     /// <summary>
     /// Records <paramref name="text"/> when it is non-empty and not the same as the newest entry.
     /// Null and empty mean the clipboard had no text to keep.
+    /// When the list is past the maximum, the oldest entries are dropped before the file is written.
     /// </summary>
     public void Record(string? text)
     {
@@ -94,6 +98,7 @@ public sealed class ClipboardHistoryStore
             }
 
             _entries.Insert(0, new ClipboardHistoryEntry(Guid.NewGuid(), text, DateTimeOffset.UtcNow));
+            TrimOldestUnlocked();
         }
 
         try
@@ -104,6 +109,97 @@ public sealed class ClipboardHistoryStore
         {
             Changed?.Invoke(this, EventArgs.Empty);
         }
+    }
+
+    /// <summary>
+    /// Keeps at most <paramref name="maximum"/> entries. The newest stay, and the oldest are dropped.
+    /// Entries are not pinned. A maximum below 1 is rejected.
+    /// </summary>
+    public void SetMaximumEntries(int maximum)
+    {
+        if (maximum < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maximum), "The maximum must be at least 1.");
+        }
+
+        ClipboardHistoryEntry[] previous;
+        lock (_gate)
+        {
+            _maxEntries = maximum;
+            if (_entries.Count <= _maxEntries)
+            {
+                return;
+            }
+
+            previous = _entries.ToArray();
+            TrimOldestUnlocked();
+        }
+
+        var saved = false;
+        try
+        {
+            Save();
+            saved = true;
+        }
+        finally
+        {
+            if (!saved)
+            {
+                Restore(previous);
+            }
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Removes every entry and writes the empty list. The file is left unchanged when the list is already empty.
+    /// </summary>
+    public void Clear()
+    {
+        ClipboardHistoryEntry[] previous;
+        lock (_gate)
+        {
+            if (_entries.Count == 0)
+            {
+                return;
+            }
+
+            previous = _entries.ToArray();
+            _entries.Clear();
+        }
+
+        var saved = false;
+        try
+        {
+            Save();
+            saved = true;
+        }
+        finally
+        {
+            if (!saved)
+            {
+                Restore(previous);
+            }
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Replaces a saved history file with an empty list. Does nothing when the file is not there,
+    /// and does not create the directory just to clear it.
+    /// </summary>
+    public static void ClearFile(string directory)
+    {
+        var folder = RequireDirectory(directory);
+        var path = Path.Combine(folder, FileName);
+        if (!File.Exists(path))
+        {
+            return;
+        }
+
+        WriteAtomically(path, Serialize(Array.Empty<ClipboardHistoryEntry>()));
     }
 
     /// <summary>
@@ -180,6 +276,20 @@ public sealed class ClipboardHistoryStore
             _entries.Clear();
             _entries.AddRange(previous);
         }
+    }
+
+    /// <summary>
+    /// Drops the oldest entries until the list fits the maximum. The caller holds the gate.
+    /// The newest entry stays at the front. No entry is pinned.
+    /// </summary>
+    private void TrimOldestUnlocked()
+    {
+        if (_entries.Count <= _maxEntries)
+        {
+            return;
+        }
+
+        _entries.RemoveRange(_maxEntries, _entries.Count - _maxEntries);
     }
 
     private void Save()

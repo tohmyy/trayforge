@@ -65,6 +65,33 @@ public class SettingsServiceTests
         Assert.False(settings.GetBoolean("keep-awake", "keepDisplayOn", false));
         Assert.Equal("yes", settings.GetString("keep-awake", "keepDisplayOn"));
         Assert.Null(settings.GetString("keep-awake", "missing"));
+        Assert.Equal(4, settings.GetInteger("keep-awake", "keepDisplayOn", 4));
+    }
+
+    [Fact]
+    public void Integer_setting_round_trips_as_a_json_number()
+    {
+        using var temp = new TempDirectory();
+        var path = Path.Combine(temp.Path, "settings.json");
+        var first = new SettingsService(new JsonSettingsStore(path));
+        first.Load();
+        first.SetInteger("clipboard-history", "maxEntries", 25);
+        first.SetBoolean("clipboard-history", "paused", true);
+        first.Save();
+
+        Assert.False(first.IsModuleEnabled("clipboard-history"));
+
+        var second = new SettingsService(new JsonSettingsStore(path));
+        second.Load();
+
+        Assert.Equal(25, second.GetInteger("clipboard-history", "maxEntries", 50));
+        Assert.True(second.GetBoolean("clipboard-history", "paused", false));
+        Assert.Equal(50, second.GetInteger("clipboard-history", "missing", 50));
+        Assert.Equal(7, second.GetInteger("clipboard-history", "paused", 7));
+        Assert.Contains("\"maxEntries\": 25", File.ReadAllText(path), StringComparison.Ordinal);
+
+        second.SetString("clipboard-history", "maxEntries", "25");
+        Assert.Equal(40, second.GetInteger("clipboard-history", "maxEntries", 40));
     }
 
     [Fact]
@@ -80,6 +107,8 @@ public class SettingsServiceTests
         settings.Load();
         Assert.Throws<ArgumentException>(() => settings.SetModuleEnabled("Not Valid", true));
         Assert.Throws<ArgumentException>(() => settings.SetBoolean("keep-awake", "bad-key", true));
+        Assert.Throws<ArgumentException>(() => settings.SetInteger("keep-awake", "bad-key", 1));
+        Assert.Throws<ArgumentException>(() => settings.GetInteger("keep-awake", "bad-key", 1));
         Assert.Throws<ArgumentException>(() => settings.SetLastSelectedModuleId("Not Valid"));
     }
 
