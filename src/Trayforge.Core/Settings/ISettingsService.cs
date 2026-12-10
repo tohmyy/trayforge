@@ -57,5 +57,7 @@ public interface ISettingsService : ISettingsReader
 
     void SetBoolean(string moduleId, string key, bool value);
 
+    void SetInteger(string moduleId, string key, int value);
+
     void SetString(string moduleId, string key, string value);
 }

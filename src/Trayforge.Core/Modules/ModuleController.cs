@@ -51,12 +51,35 @@ public sealed class ModuleController
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    public void SetInteger(string moduleId, string key, int value)
+    {
+        _settings.SetInteger(moduleId, key, value);
+        _settings.Save();
+        _host.NotifySettingsChanged(moduleId);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
     public void SetString(string moduleId, string key, string value)
     {
         _settings.SetString(moduleId, key, value);
         _settings.Save();
         _host.NotifySettingsChanged(moduleId);
         Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Runs a settings-section action. A loaded module handles it; otherwise the factory does,
+    /// so the action still works while the module is off. Returns false when the module or the action is unknown.
+    /// </summary>
+    public bool RunAction(string moduleId, string key)
+    {
+        var ran = _host.RunAction(moduleId, key);
+        if (ran)
+        {
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+
+        return ran;
     }
 
     /// <summary>

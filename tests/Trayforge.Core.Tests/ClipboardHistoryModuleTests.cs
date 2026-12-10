@@ -1,3 +1,4 @@
+using System.Globalization;
 using Trayforge.Core.Modules;
 using Trayforge.Core.Settings;
 using Trayforge.Core.Tests.Support;
@@ -19,7 +20,24 @@ public class ClipboardHistoryModuleTests
         Assert.Equal(factory.Name, module.Name);
         Assert.Equal(factory.Description, module.Description);
         Assert.Equal("History", factory.SettingsSection.Title);
-        Assert.Empty(factory.SettingsSection.Fields);
+        Assert.Equal(
+            new[] { ClipboardHistoryModule.MaxEntriesSetting, ClipboardHistoryModule.PausedSetting },
+            factory.SettingsSection.Fields.Select(field => field.Key).ToArray());
+
+        var maximum = factory.SettingsSection.Fields[0];
+        Assert.Equal(SettingKind.Number, maximum.Kind);
+        Assert.Equal(ClipboardHistoryModule.DefaultMaxEntries, maximum.IntDefault);
+        Assert.Equal(ClipboardHistoryModule.MinimumMaxEntries, maximum.IntMinimum);
+        Assert.Equal(ClipboardHistoryModule.MaximumMaxEntries, maximum.IntMaximum);
+
+        var pause = factory.SettingsSection.Fields[1];
+        Assert.Equal(SettingKind.Boolean, pause.Kind);
+        Assert.False(pause.BoolDefault);
+
+        var clear = Assert.Single(factory.SettingsSection.Actions);
+        Assert.Equal(ClipboardHistoryModule.ClearAction, clear.Key);
+        Assert.Equal("Clear history", clear.Label);
+        Assert.Equal("Clear every saved clipboard entry? This cannot be undone.", clear.Confirmation);
     }
 
     [Fact]
@@ -271,6 +289,191 @@ public class ClipboardHistoryModuleTests
         Assert.Equal("two", fixture.Clipboard.Text);
     }
 
+    [Fact]
+    public void Pause_ignores_new_copies_until_recording_resumes()
+    {
+        using var fixture = new Fixture();
+        fixture.Settings.SetBoolean(ClipboardHistoryModule.ModuleId, ClipboardHistoryModule.PausedSetting, true);
+        var history = fixture.EnableAndCapture("ignored");
+
+        Assert.Empty(history.Entries);
+        Assert.True(fixture.Module.IsActive);
+        Assert.True(fixture.Changes.IsStarted);
+        Assert.Contains(fixture.Log.Infos, entry => entry.Message.Contains("paused", StringComparison.Ordinal));
+
+        fixture.Settings.SetBoolean(ClipboardHistoryModule.ModuleId, ClipboardHistoryModule.PausedSetting, false);
+        fixture.Module.OnSettingsChanged();
+        fixture.Clipboard.Text = "kept";
+        fixture.Changes.Raise();
+        AssertTexts(history, "kept");
+
+        fixture.Settings.SetBoolean(ClipboardHistoryModule.ModuleId, ClipboardHistoryModule.PausedSetting, true);
+        fixture.Module.OnSettingsChanged();
+        fixture.Clipboard.Text = "while paused";
+        fixture.Changes.Raise();
+        AssertTexts(history, "kept");
+
+        var saved = File.ReadAllText(Path.Combine(fixture.Temp.Path, ClipboardHistoryStore.FileName));
+        Assert.Contains("kept", saved, StringComparison.Ordinal);
+        Assert.DoesNotContain("while paused", saved, StringComparison.Ordinal);
+        Assert.DoesNotContain("ignored", saved, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Maximum_entry_count_drops_the_oldest_entries()
+    {
+        using var fixture = new Fixture();
+        fixture.Settings.SetInteger(
+            ClipboardHistoryModule.ModuleId,
+            ClipboardHistoryModule.MaxEntriesSetting,
+            2);
+        var history = fixture.EnableAndCapture("one", "two");
+        var newest = history.Entries[0];
+        var older = history.Entries[1];
+        AssertTexts(history, "two", "one");
+
+        fixture.Clipboard.Text = "three";
+        fixture.Changes.Raise();
+        AssertTexts(history, "three", "two");
+        Assert.Equal(newest.Id, history.Entries[1].Id);
+        Assert.DoesNotContain(history.Entries, entry => entry.Id == older.Id);
+
+        fixture.Clipboard.Text = "three";
+        fixture.Changes.Raise();
+        Assert.Equal(2, history.Entries.Count);
+
+        fixture.Settings.SetInteger(
+            ClipboardHistoryModule.ModuleId,
+            ClipboardHistoryModule.MaxEntriesSetting,
+            1);
+        fixture.Module.OnSettingsChanged();
+        AssertTexts(history, "three");
+
+        var reloaded = ClipboardHistoryStore.Load(fixture.Temp.Path, fixture.Clipboard);
+        AssertTexts(reloaded, "three");
+    }
+
+    [Fact]
+    public void An_out_of_range_maximum_uses_the_default_and_still_drops_the_oldest()
+    {
+        using var fixture = new Fixture();
+        fixture.Settings.SetInteger(
+            ClipboardHistoryModule.ModuleId,
+            ClipboardHistoryModule.MaxEntriesSetting,
+            ClipboardHistoryModule.MinimumMaxEntries - 1);
+
+        var count = ClipboardHistoryModule.DefaultMaxEntries + 1;
+        var values = new string[count];
+        for (var index = 0; index < count; index++)
+        {
+            values[index] = "item-" + index.ToString(CultureInfo.InvariantCulture);
+        }
+
+        var history = fixture.EnableAndCapture(values);
+        Assert.Equal(ClipboardHistoryModule.DefaultMaxEntries, history.Entries.Count);
+        Assert.Equal(values[^1], history.Entries[0].Text);
+        Assert.Equal(values[1], history.Entries[^1].Text);
+
+        fixture.Settings.SetInteger(
+            ClipboardHistoryModule.ModuleId,
+            ClipboardHistoryModule.MaxEntriesSetting,
+            ClipboardHistoryModule.MaximumMaxEntries + 1);
+        fixture.Module.OnSettingsChanged();
+        fixture.Clipboard.Text = "overflow";
+        fixture.Changes.Raise();
+
+        Assert.Equal(ClipboardHistoryModule.DefaultMaxEntries, history.Entries.Count);
+        Assert.Equal("overflow", history.Entries[0].Text);
+        Assert.Equal(values[2], history.Entries[^1].Text);
+        Assert.DoesNotContain(history.Entries, entry => entry.Text == values[1]);
+    }
+
+    [Fact]
+    public void Clear_removes_the_saved_history_and_recording_can_continue()
+    {
+        using var fixture = new Fixture();
+        var history = fixture.EnableAndCapture("one", "two");
+
+        Assert.False(fixture.Module.TryRunAction("notAnAction"));
+        AssertTexts(history, "two", "one");
+
+        Assert.True(fixture.Module.TryRunAction(ClipboardHistoryModule.ClearAction));
+        Assert.Empty(history.Entries);
+        Assert.Contains(
+            fixture.Log.Infos,
+            entry => entry.Message.Contains("cleared", StringComparison.Ordinal));
+
+        var path = Path.Combine(fixture.Temp.Path, ClipboardHistoryStore.FileName);
+        var saved = File.ReadAllText(path);
+        Assert.DoesNotContain("one", saved, StringComparison.Ordinal);
+        Assert.DoesNotContain("two", saved, StringComparison.Ordinal);
+        Assert.Empty(ClipboardHistoryStore.Load(fixture.Temp.Path, fixture.Clipboard).Entries);
+
+        fixture.Clipboard.Text = "after";
+        fixture.Changes.Raise();
+        AssertTexts(history, "after");
+    }
+
+    [Fact]
+    public void The_controller_applies_pause_maximum_and_clear()
+    {
+        using var temp = new TempDirectory();
+        var clipboard = new FakeClipboard();
+        var changes = new FakeClipboardChanges();
+        var view = new RecordingHistoryView();
+        var registry = new ModuleRegistry();
+        registry.Register(new ClipboardHistoryModuleFactory(clipboard, changes, view));
+        var (settings, _) = SettingsFactory.Create();
+        var log = new ListModuleLog();
+        using var host = new ModuleHost(registry, settings, log, temp.Path);
+        var controller = new ModuleController(host, settings);
+        var moduleDirectory = Path.Combine(temp.Path, ClipboardHistoryModule.ModuleId);
+
+        Assert.False(controller.RunAction("keep-awake", ClipboardHistoryModule.ClearAction));
+
+        controller.SetEnabled(ClipboardHistoryModule.ModuleId, true);
+        clipboard.Text = "one";
+        changes.Raise();
+        clipboard.Text = "two";
+        changes.Raise();
+        clipboard.Text = "three";
+        changes.Raise();
+
+        var history = view.History ?? throw new InvalidOperationException("The history window was not given a list.");
+        AssertTexts(history, "three", "two", "one");
+
+        controller.SetInteger(ClipboardHistoryModule.ModuleId, ClipboardHistoryModule.MaxEntriesSetting, 2);
+        AssertTexts(history, "three", "two");
+        Assert.Equal(2, settings.GetInteger(ClipboardHistoryModule.ModuleId, ClipboardHistoryModule.MaxEntriesSetting, 0));
+
+        Assert.False(controller.RunAction(ClipboardHistoryModule.ModuleId, "notAnAction"));
+        controller.SetBoolean(ClipboardHistoryModule.ModuleId, ClipboardHistoryModule.PausedSetting, true);
+        clipboard.Text = "paused-copy";
+        changes.Raise();
+        AssertTexts(history, "three", "two");
+
+        Assert.True(controller.RunAction(ClipboardHistoryModule.ModuleId, ClipboardHistoryModule.ClearAction));
+        Assert.Empty(history.Entries);
+        Assert.Empty(ClipboardHistoryStore.Load(moduleDirectory, clipboard).Entries);
+
+        controller.SetEnabled(ClipboardHistoryModule.ModuleId, false);
+        Assert.False(controller.RunAction(ClipboardHistoryModule.ModuleId, "notAnAction"));
+
+        controller.SetBoolean(ClipboardHistoryModule.ModuleId, ClipboardHistoryModule.PausedSetting, false);
+        controller.SetEnabled(ClipboardHistoryModule.ModuleId, true);
+        clipboard.Text = "stored";
+        changes.Raise();
+        controller.SetEnabled(ClipboardHistoryModule.ModuleId, false);
+
+        var historyPath = Path.Combine(moduleDirectory, ClipboardHistoryStore.FileName);
+        Assert.Contains("stored", File.ReadAllText(historyPath), StringComparison.Ordinal);
+        Assert.True(controller.RunAction(ClipboardHistoryModule.ModuleId, ClipboardHistoryModule.ClearAction));
+        Assert.Empty(ClipboardHistoryStore.Load(moduleDirectory, clipboard).Entries);
+        Assert.DoesNotContain("stored", File.ReadAllText(historyPath), StringComparison.Ordinal);
+        Assert.Contains(log.Infos, entry => entry.Message.Contains("cleared", StringComparison.Ordinal));
+        Assert.Contains(log.Infos, entry => entry.Message.Contains("paused", StringComparison.Ordinal));
+    }
+
     private static void AssertTexts(ClipboardHistoryStore history, params string[] newestFirst)
     {
         Assert.Equal(newestFirst, history.Entries.Select(entry => entry.Text).ToArray());
@@ -300,6 +503,8 @@ public class ClipboardHistoryModuleTests
         public RecordingHistoryView View { get; }
 
         public ListModuleLog Log { get; }
+
+        public ISettingsService Settings => _settings;
 
         public ClipboardHistoryModule Module { get; }
 

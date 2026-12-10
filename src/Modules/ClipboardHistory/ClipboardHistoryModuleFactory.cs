@@ -24,7 +24,46 @@ public sealed class ClipboardHistoryModuleFactory : IModuleFactory
 
     public string Description => ClipboardHistoryModule.Summary;
 
-    public ModuleSettingsSection SettingsSection { get; } = new("History", Array.Empty<SettingField>());
+    public ModuleSettingsSection SettingsSection { get; } = new(
+        "History",
+        new[]
+        {
+            new SettingField(
+                ClipboardHistoryModule.MaxEntriesSetting,
+                "Maximum entries",
+                FormattableString.Invariant(
+                    $"Oldest entries are dropped after this many. Use a whole number from {ClipboardHistoryModule.MinimumMaxEntries} to {ClipboardHistoryModule.MaximumMaxEntries}. The default is {ClipboardHistoryModule.DefaultMaxEntries}."),
+                SettingKind.Number,
+                intDefault: ClipboardHistoryModule.DefaultMaxEntries,
+                intMinimum: ClipboardHistoryModule.MinimumMaxEntries,
+                intMaximum: ClipboardHistoryModule.MaximumMaxEntries),
+            new SettingField(
+                ClipboardHistoryModule.PausedSetting,
+                "Pause recording",
+                "New copies are ignored until you turn this off. Entries already saved stay in the list.",
+                SettingKind.Boolean)
+        },
+        new[]
+        {
+            new SettingAction(
+                ClipboardHistoryModule.ClearAction,
+                "Clear history",
+                "Removes every saved entry from this machine.",
+                "Clear every saved clipboard entry? This cannot be undone.")
+        });
 
     public ITrayModule Create() => new ClipboardHistoryModule(_clipboard, _changes, _view);
+
+    public bool TryRunAction(string key, IModuleContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (!string.Equals(key, ClipboardHistoryModule.ClearAction, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        ClipboardHistoryStore.ClearFile(context.StorageDirectory);
+        context.Log.Info(Id, "Clipboard history cleared.");
+        return true;
+    }
 }

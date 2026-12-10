@@ -1,9 +1,11 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.IO;
 using System.Security;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Trayforge.Core.Modules;
@@ -394,7 +396,7 @@ public partial class SettingsWindow : Window
     private void RebuildFields(ModuleRow row)
     {
         FieldsPanel.Children.Clear();
-        if (row.Section.Fields.Count == 0)
+        if (row.Section.Fields.Count == 0 && row.Section.Actions.Count == 0)
         {
             FieldsPanel.Children.Add(new TextBlock
             {
@@ -419,6 +421,9 @@ public partial class SettingsWindow : Window
                 case SettingKind.Boolean:
                     AddBooleanField(row.Id, field);
                     break;
+                case SettingKind.Number:
+                    AddIntegerField(row.Id, field);
+                    break;
                 case SettingKind.Text:
                     AddStringField(row.Id, field);
                     break;
@@ -431,6 +436,11 @@ public partial class SettingsWindow : Window
                     });
                     break;
             }
+        }
+
+        foreach (var action in row.Section.Actions)
+        {
+            AddAction(row.Id, action);
         }
     }
 
@@ -447,6 +457,41 @@ public partial class SettingsWindow : Window
         box.Unchecked += (_, _) => SaveBoolean(moduleId, key, false);
         FieldsPanel.Children.Add(box);
         AddFieldDescription(field.Description);
+    }
+
+    private void AddIntegerField(string moduleId, SettingField field)
+    {
+        FieldsPanel.Children.Add(new TextBlock
+        {
+            Text = field.Label,
+            Margin = new Thickness(0, 10, 0, 4)
+        });
+        var box = new TextBox
+        {
+            Text = EffectiveInteger(field, _settings.GetInteger(moduleId, field.Key, field.IntDefault))
+                .ToString(CultureInfo.InvariantCulture),
+            Width = 120,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Padding = new Thickness(8, 6, 8, 6)
+        };
+        box.LostFocus += (_, _) => SaveInteger(moduleId, field, box);
+        FieldsPanel.Children.Add(box);
+        AddFieldDescription(field.Description);
+    }
+
+    private void AddAction(string moduleId, SettingAction action)
+    {
+        var button = new Button
+        {
+            Content = action.Label,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 12, 0, 0),
+            Padding = new Thickness(12, 6, 12, 6),
+            Cursor = Cursors.Hand
+        };
+        button.Click += (_, _) => RunModuleAction(moduleId, action);
+        FieldsPanel.Children.Add(button);
+        AddFieldDescription(action.Description);
     }
 
     private void AddStringField(string moduleId, SettingField field)
@@ -498,6 +543,129 @@ public partial class SettingsWindow : Window
             {
                 ShowModule(row, rebuildFields: true);
             }
+        }
+    }
+
+    private void SaveInteger(string moduleId, SettingField field, TextBox box)
+    {
+        var stored = _settings.GetInteger(moduleId, field.Key, field.IntDefault);
+        var current = EffectiveInteger(field, stored);
+        if (!int.TryParse(box.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
+            || !IsInIntegerRange(field, value))
+        {
+            box.Text = current.ToString(CultureInfo.InvariantCulture);
+            MessageBox.Show(
+                this,
+                IntegerRangeMessage(field),
+                "Trayforge",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        box.Text = value.ToString(CultureInfo.InvariantCulture);
+        if (value == stored)
+        {
+            return;
+        }
+
+        try
+        {
+            _modules.SetInteger(moduleId, field.Key, value);
+        }
+        catch (SettingsException ex)
+        {
+            MessageBox.Show(this, ex.Message, "Trayforge", MessageBoxButton.OK, MessageBoxImage.Warning);
+            _fieldsFor = null;
+            if (ModuleList.SelectedItem is ModuleRow row)
+            {
+                ShowModule(row, rebuildFields: true);
+            }
+        }
+    }
+
+    private static int EffectiveInteger(SettingField field, int stored)
+    {
+        if (field.IntMinimum is int minimum && stored < minimum)
+        {
+            return field.IntDefault;
+        }
+
+        if (field.IntMaximum is int maximum && stored > maximum)
+        {
+            return field.IntDefault;
+        }
+
+        return stored;
+    }
+
+    private static bool IsInIntegerRange(SettingField field, int value)
+    {
+        if (field.IntMinimum is int minimum && value < minimum)
+        {
+            return false;
+        }
+
+        if (field.IntMaximum is int maximum && value > maximum)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private static string IntegerRangeMessage(SettingField field)
+    {
+        if (field.IntMinimum is int minimum && field.IntMaximum is int maximum)
+        {
+            return field.Label
+                + " must be a whole number from "
+                + minimum.ToString(CultureInfo.InvariantCulture)
+                + " to "
+                + maximum.ToString(CultureInfo.InvariantCulture)
+                + ".";
+        }
+
+        return field.Label + " must be a whole number.";
+    }
+
+    private void RunModuleAction(string moduleId, SettingAction action)
+    {
+        if (!string.IsNullOrEmpty(action.Confirmation))
+        {
+            var answer = MessageBox.Show(
+                this,
+                action.Confirmation,
+                "Trayforge",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question,
+                MessageBoxResult.No);
+            if (answer != MessageBoxResult.Yes)
+            {
+                return;
+            }
+        }
+
+        try
+        {
+            if (!_modules.RunAction(moduleId, action.Key))
+            {
+                MessageBox.Show(
+                    this,
+                    "That action is not available.",
+                    "Trayforge",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(
+                this,
+                "Couldn't complete that action." + Environment.NewLine + Environment.NewLine + ex.Message,
+                "Trayforge",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
         }
     }
 

@@ -86,6 +86,8 @@ public abstract class TrayModuleBase : ITrayModule
         OnSettingsUpdated(Context);
     }
 
+    public virtual bool TryRunAction(string key) => false;
+
     public void Dispose()
     {
         Dispose(true);

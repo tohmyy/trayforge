@@ -33,7 +33,7 @@ GitHub Actions runs restore, build, and test on `windows-latest`.
 1. Create a class library targeting `net8.0` under `src/Modules/<Name>` and reference `Trayforge.Core`.
 2. Implement `ITrayModule` (or subclass `TrayModuleBase`) and an `IModuleFactory`.
 3. Use a kebab-case id, such as `clipboard-history`. Setting keys are camel case, such as `maxEntries`.
-4. Describe the settings section on the factory. The settings window renders boolean and string fields from that section. Disabled modules are not constructed, so the section has to be available from the factory.
+4. Describe the settings section on the factory. The settings window renders boolean, number, and string fields from that section, plus a button for each action. An action can carry a confirmation question. Disabled modules are not constructed, so the section has to be available from the factory.
 5. Register the factory in `App.OnStartup` next to Keep Awake.
 6. Add tests beside the existing ones. Test the module with a fake for any operating-system call, the way Keep Awake uses `IPowerRequest`.
 7. Update the module table in `README.md` and check off the roadmap item the change completes.

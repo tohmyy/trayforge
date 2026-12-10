@@ -106,6 +106,43 @@ public sealed class ModuleHost : IDisposable
         _log.Info(moduleId, "Module settings changed.");
     }
 
+    /// <summary>
+    /// Runs a settings-section action. A loaded module handles it. When the module is not loaded,
+    /// the factory handles it so the action still works while the module is off.
+    /// Returns false when the module or the action is unknown.
+    /// </summary>
+    public bool RunAction(string moduleId, string key)
+    {
+        ModuleIds.ThrowIfInvalid(moduleId);
+        SettingKeys.ThrowIfInvalid(key);
+
+        ITrayModule? module;
+        IModuleFactory? factory;
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            _running.TryGetValue(moduleId, out module);
+            _byId.TryGetValue(moduleId, out factory);
+        }
+
+        if (module is not null)
+        {
+            return module.TryRunAction(key);
+        }
+
+        if (factory is null)
+        {
+            return false;
+        }
+
+        var context = new ModuleContext(
+            moduleId,
+            _settings,
+            _log,
+            Path.Combine(_storageRoot, moduleId));
+        return factory.TryRunAction(key, context);
+    }
+
     public IReadOnlyList<ModuleSnapshot> GetSnapshots()
     {
         (IModuleFactory Factory, bool Loaded, bool Active, string? Fault)[] rows;
