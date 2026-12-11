@@ -6,13 +6,14 @@ namespace Trayforge.Modules.ClipboardHistory;
 /// <summary>
 /// Records plain-text clipboard changes while it is on, stores them in the module
 /// folder, and shows them in a window. Choosing an entry copies that text back.
+/// The window filters the list as you type, and Enter copies the highlighted entry.
 /// Pause ignores new copies. The saved maximum drops the oldest entries. Clear removes the list.
 /// </summary>
 public sealed class ClipboardHistoryModule : TrayModuleBase
 {
     public const string ModuleId = "clipboard-history";
     public const string DisplayName = "Clipboard history";
-    public const string Summary = "Records text you copy while this module is on and shows it in a window. Choose an entry to copy it again. Pictures and other non-text data are ignored.";
+    public const string Summary = "Records text you copy while this module is on and shows it in a window. Search the list, then choose an entry or press Enter to copy it again. Pictures and other non-text data are ignored.";
     public const string MaxEntriesSetting = "maxEntries";
     public const string PausedSetting = "paused";
     public const string ClearAction = "clearHistory";
