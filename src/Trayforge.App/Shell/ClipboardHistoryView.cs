@@ -85,6 +85,7 @@ internal sealed class ClipboardHistoryView : IClipboardHistoryView
         _window.Topmost = true;
         _window.Topmost = false;
         _window.Focus();
+        _window.FocusSearch();
     }
 
     private void CloseWindow()

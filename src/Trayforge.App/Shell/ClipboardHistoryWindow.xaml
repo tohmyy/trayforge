@@ -12,7 +12,8 @@
         FontFamily="Segoe UI"
         FontSize="14"
         UseLayoutRounding="True"
-        SnapsToDevicePixels="True">
+        SnapsToDevicePixels="True"
+        PreviewKeyDown="OnPreviewKeyDown">
   <Window.Resources>
     <Style TargetType="Button">
       <Setter Property="Background" Value="Transparent"/>
@@ -39,8 +40,44 @@
               <Trigger Property="IsPressed" Value="True">
                 <Setter TargetName="Row" Property="Background" Value="{StaticResource AccentSoftBrush}"/>
               </Trigger>
+              <DataTrigger Binding="{Binding Highlighted}" Value="True">
+                <Setter TargetName="Row" Property="Background" Value="{StaticResource AccentSoftBrush}"/>
+                <Setter TargetName="Row" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+              </DataTrigger>
               <Trigger Property="IsKeyboardFocused" Value="True">
                 <Setter TargetName="Row" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="SearchBoxStyle" TargetType="TextBox">
+      <Setter Property="Background" Value="{StaticResource CardBrush}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+      <Setter Property="CaretBrush" Value="{StaticResource InkBrush}"/>
+      <Setter Property="Padding" Value="10,6"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TextBox">
+            <Border x:Name="Border"
+                    Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    CornerRadius="8"
+                    SnapsToDevicePixels="True">
+              <ScrollViewer x:Name="PART_ContentHost"
+                            Focusable="False"
+                            HorizontalScrollBarVisibility="Hidden"
+                            VerticalScrollBarVisibility="Hidden"
+                            Margin="{TemplateBinding Padding}"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Border" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -56,7 +93,7 @@
       <TextBlock Margin="0,4,0,0"
                  TextWrapping="Wrap"
                  Foreground="{StaticResource MutedBrush}"
-                 Text="Text stays on this machine. Click an entry to copy it."/>
+                 Text="Text stays on this machine. Type to filter. Up and down move the highlight, and Enter copies it."/>
     </StackPanel>
     <TextBlock x:Name="StatusText"
                DockPanel.Dock="Bottom"
@@ -65,12 +102,29 @@
                TextWrapping="Wrap"
                Foreground="{StaticResource MutedBrush}"/>
     <Grid Margin="12,0,12,0">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="*"/>
+      </Grid.RowDefinitions>
+      <TextBlock Grid.Row="0"
+                 Margin="8,0,8,4"
+                 FontSize="12"
+                 Foreground="{StaticResource MutedBrush}"
+                 Text="Search"/>
+      <TextBox x:Name="SearchBox"
+               Grid.Row="1"
+               Margin="8,0,8,8"
+               Style="{StaticResource SearchBoxStyle}"
+               AutomationProperties.Name="Search clipboard history"/>
       <TextBlock x:Name="EmptyText"
-                 Margin="8,12,8,0"
+                 Grid.Row="2"
+                 Margin="8,4,8,0"
                  Text="Nothing copied yet. Text you copy while this module is on will appear here."
                  TextWrapping="Wrap"
                  Foreground="{StaticResource MutedBrush}"/>
       <ScrollViewer x:Name="EntryScroll"
+                    Grid.Row="2"
                     VerticalScrollBarVisibility="Auto"
                     HorizontalScrollBarVisibility="Disabled"
                     Visibility="Collapsed">
