@@ -17,6 +17,7 @@ internal sealed class TrayIconController : IDisposable
     private readonly Action _quit;
     private readonly Func<IReadOnlyList<ModuleSnapshot>> _snapshots;
     private readonly Func<IReadOnlyList<TrayCommand>> _commands;
+    private readonly Action? _menuOpening;
     private NotifyIcon? _notifyIcon;
     private ContextMenuStrip? _menu;
     private Icon? _icon;
@@ -27,7 +28,8 @@ internal sealed class TrayIconController : IDisposable
         Action<string> toggleModule,
         Action quit,
         Func<IReadOnlyList<ModuleSnapshot>> snapshots,
-        Func<IReadOnlyList<TrayCommand>> commands)
+        Func<IReadOnlyList<TrayCommand>> commands,
+        Action? menuOpening = null)
     {
         ArgumentNullException.ThrowIfNull(showSettings);
         ArgumentNullException.ThrowIfNull(toggleModule);
@@ -39,6 +41,7 @@ internal sealed class TrayIconController : IDisposable
         _quit = quit;
         _snapshots = snapshots;
         _commands = commands;
+        _menuOpening = menuOpening;
     }
 
     public void Show()
@@ -52,7 +55,13 @@ internal sealed class TrayIconController : IDisposable
         Application.EnableVisualStyles();
         _icon = LoadIcon();
         _menu = new ContextMenuStrip();
-        _menu.Opening += (_, _) => RebuildMenu();
+        _menu.Opening += (_, _) =>
+        {
+            // A menu opened from the keyboard does not raise the right-click below.
+            // The callback can ignore this process and keep the window it already stored.
+            _menuOpening?.Invoke();
+            RebuildMenu();
+        };
 
         _notifyIcon = new NotifyIcon
         {
@@ -60,6 +69,13 @@ internal sealed class TrayIconController : IDisposable
             Visible = true,
             Text = "Trayforge",
             ContextMenuStrip = _menu
+        };
+        _notifyIcon.MouseDown += (_, args) =>
+        {
+            if (args.Button == MouseButtons.Right)
+            {
+                _menuOpening?.Invoke();
+            }
         };
         _notifyIcon.MouseUp += (_, args) =>
         {

@@ -8,6 +8,7 @@ using Trayforge.Core.Settings;
 using Trayforge.Core.Shell;
 using Trayforge.Modules.ClipboardHistory;
 using Trayforge.Modules.KeepAwake;
+using Trayforge.Modules.PastePlainText;
 using Trayforge.Shell;
 
 namespace Trayforge;
@@ -27,6 +28,7 @@ public partial class App : Application
     private WindowsStartup? _startup;
     private SettingsWindow? _settingsWindow;
     private ClipboardHistoryView? _clipboardHistory;
+    private PastePlainTextCommands? _pasteCommands;
     private bool _exiting;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -119,13 +121,23 @@ public partial class App : Application
             new Win32Clipboard(),
             new Win32ClipboardChangeSource(),
             clipboardHistory));
+        var pasteKeystroke = new Win32PasteKeystroke();
+        var pasteCommands = new PastePlainTextCommands(new Win32PlainTextClipboard(), pasteKeystroke);
+        _pasteCommands = pasteCommands;
+        registry.Register(new PastePlainTextModuleFactory(pasteCommands));
 
         _activity = new ActivityLog(inner: new TraceModuleLog());
         _host = new ModuleHost(registry, settings, _activity, TrayforgePaths.ModuleStorageRoot());
         _host.Apply();
         _modules = new ModuleController(_host, settings);
 
-        _tray = new TrayIconController(ShowSettings, ToggleFromTray, Quit, () => _modules.GetSnapshots(), ClipboardCommands);
+        _tray = new TrayIconController(
+            ShowSettings,
+            ToggleFromTray,
+            Quit,
+            () => _modules.GetSnapshots(),
+            TrayCommands,
+            pasteKeystroke.RememberForeground);
         _tray.Show();
         _modules.Changed += (_, _) => _tray.Refresh();
         launch.WhenSignaled(ShowSettingsFromAnyThread);
@@ -149,15 +161,43 @@ public partial class App : Application
         base.OnExit(e);
     }
 
-    private TrayCommand[] ClipboardCommands()
+    private TrayCommand[] TrayCommands()
     {
-        if (_clipboardHistory is not { CanOpen: true })
+        var commands = new List<TrayCommand>();
+        if (_clipboardHistory is { CanOpen: true })
         {
-            return Array.Empty<TrayCommand>();
+            commands.Add(new TrayCommand("Show clipboard history", _clipboardHistory.Open));
         }
 
-        return new[] { new TrayCommand("Show clipboard history", _clipboardHistory.Open) };
+        if (_pasteCommands is { IsAvailable: true })
+        {
+            commands.Add(new TrayCommand("Paste as plain text", PasteAsPlainText));
+        }
+
+        return commands.ToArray();
     }
+
+    private void PasteAsPlainText()
+    {
+        if (_pasteCommands is not { IsAvailable: true })
+        {
+            return;
+        }
+
+        try
+        {
+            _pasteCommands.Paste();
+        }
+        catch (Exception ex) when (IsPasteFailure(ex))
+        {
+            MessageBox.Show(ex.Message, "Trayforge", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private static bool IsPasteFailure(Exception exception)
+        => exception is ArgumentException
+            or InvalidOperationException
+            or PlatformNotSupportedException;
 
     private void ShowSettingsFromAnyThread()
     {
