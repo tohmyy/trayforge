@@ -1,0 +1,86 @@
+<UserControl x:Class="Trayforge.Shell.SnippetEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StackPanel>
+    <TextBlock TextWrapping="Wrap"
+               Foreground="{StaticResource MutedBrush}"
+               Text="Saved as JSON in this module's folder. Add creates a snippet. Save writes the selected one. Copy puts its text on the clipboard."/>
+
+    <TextBlock Text="Saved snippets"
+               FontWeight="SemiBold"
+               Margin="0,14,0,4"/>
+
+    <Grid MinHeight="40">
+      <ListBox x:Name="SnippetList"
+               MaxHeight="148"
+               BorderBrush="{StaticResource LineBrush}"
+               Background="{StaticResource CardBrush}"
+               HorizontalContentAlignment="Stretch"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <StackPanel>
+              <TextBlock Text="{Binding Name}"
+                         FontWeight="SemiBold"
+                         TextTrimming="CharacterEllipsis"/>
+              <TextBlock Text="{Binding Preview}"
+                         Margin="0,2,0,0"
+                         FontSize="12"
+                         Foreground="{StaticResource MutedBrush}"
+                         TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <TextBlock x:Name="EmptyText"
+                 Text="No snippets yet."
+                 Margin="12,10,12,0"
+                 Foreground="{StaticResource MutedBrush}"
+                 IsHitTestVisible="False"
+                 VerticalAlignment="Top"/>
+    </Grid>
+
+    <TextBlock Text="Name" Margin="0,12,0,4"/>
+    <TextBox x:Name="NameBox" Padding="8,6"/>
+
+    <TextBlock Text="Text" Margin="0,10,0,4"/>
+    <TextBox x:Name="BodyBox"
+             Padding="8,6"
+             AcceptsReturn="True"
+             TextWrapping="Wrap"
+             VerticalScrollBarVisibility="Auto"
+             MinHeight="88"
+             MaxHeight="160"/>
+
+    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+      <Button x:Name="AddButton"
+              Content="Add"
+              Padding="12,6"
+              Cursor="Hand"/>
+      <Button x:Name="SaveButton"
+              Content="Save"
+              Margin="8,0,0,0"
+              Padding="12,6"
+              Cursor="Hand"
+              IsEnabled="False"/>
+      <Button x:Name="DeleteButton"
+              Content="Delete"
+              Margin="8,0,0,0"
+              Padding="12,6"
+              Cursor="Hand"
+              IsEnabled="False"/>
+      <Button x:Name="CopyButton"
+              Content="Copy"
+              Margin="8,0,0,0"
+              Padding="12,6"
+              Cursor="Hand"
+              IsEnabled="False"/>
+    </StackPanel>
+
+    <TextBlock x:Name="EditorStatus"
+               Margin="0,8,0,0"
+               FontSize="12"
+               TextWrapping="Wrap"
+               Foreground="{StaticResource MutedBrush}"/>
+  </StackPanel>
+</UserControl>

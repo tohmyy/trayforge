@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Trayforge.Modules.TextSnippets</RootNamespace>
+    <AssemblyName>Trayforge.Modules.TextSnippets</AssemblyName>
+    <Description>Text snippets module for Trayforge. Stores named text as JSON in the module folder.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Trayforge.Core\Trayforge.Core.csproj" />
+  </ItemGroup>
+</Project>

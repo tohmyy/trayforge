@@ -9,6 +9,7 @@ using Trayforge.Core.Shell;
 using Trayforge.Modules.ClipboardHistory;
 using Trayforge.Modules.KeepAwake;
 using Trayforge.Modules.PastePlainText;
+using Trayforge.Modules.TextSnippets;
 using Trayforge.Shell;
 
 namespace Trayforge;
@@ -29,6 +30,7 @@ public partial class App : Application
     private SettingsWindow? _settingsWindow;
     private ClipboardHistoryView? _clipboardHistory;
     private PastePlainTextCommands? _pasteCommands;
+    private TextSnippetStore? _snippets;
     private bool _exiting;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -125,6 +127,11 @@ public partial class App : Application
         var pasteCommands = new PastePlainTextCommands(new Win32PlainTextClipboard(), pasteKeystroke);
         _pasteCommands = pasteCommands;
         registry.Register(new PastePlainTextModuleFactory(pasteCommands));
+        var snippets = TextSnippetStore.Load(
+            Path.Combine(TrayforgePaths.ModuleStorageRoot(), TextSnippetsModule.ModuleId),
+            new SnippetClipboard());
+        _snippets = snippets;
+        registry.Register(new TextSnippetsModuleFactory(snippets));
 
         _activity = new ActivityLog(inner: new TraceModuleLog());
         _host = new ModuleHost(registry, settings, _activity, TrayforgePaths.ModuleStorageRoot());
@@ -224,7 +231,7 @@ public partial class App : Application
 
     private void ShowSettings()
     {
-        if (_exiting || _modules is null || _settings is null || _startup is null || _activity is null)
+        if (_exiting || _modules is null || _settings is null || _startup is null || _activity is null || _snippets is null)
         {
             return;
         }
@@ -235,7 +242,7 @@ public partial class App : Application
             return;
         }
 
-        _settingsWindow = new SettingsWindow(_modules, _settings, Quit, new ExplorerFileSelector(), _startup, _activity);
+        _settingsWindow = new SettingsWindow(_modules, _settings, Quit, new ExplorerFileSelector(), _startup, _activity, _snippets);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
         BringToFront(_settingsWindow);
