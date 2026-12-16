@@ -21,6 +21,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Trayforge.Modules.Clipboard
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Trayforge.Modules.PastePlainText", "src\Modules\PastePlainText\Trayforge.Modules.PastePlainText.csproj", "{EC4C9F0E-5352-4273-811A-676B4616E7F0}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Trayforge.Modules.TextSnippets", "src\Modules\TextSnippets\Trayforge.Modules.TextSnippets.csproj", "{45CFE133-9260-40AA-8AC0-DECA0B49E927}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -54,6 +56,10 @@ Global
 		{EC4C9F0E-5352-4273-811A-676B4616E7F0}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{EC4C9F0E-5352-4273-811A-676B4616E7F0}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{EC4C9F0E-5352-4273-811A-676B4616E7F0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{45CFE133-9260-40AA-8AC0-DECA0B49E927}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{45CFE133-9260-40AA-8AC0-DECA0B49E927}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{45CFE133-9260-40AA-8AC0-DECA0B49E927}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{45CFE133-9260-40AA-8AC0-DECA0B49E927}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{784F557D-4C49-4458-ABAD-7A2B6B4A74F0} = {187B02C0-C56B-4E49-A595-7B96D392F61C}
@@ -63,5 +69,6 @@ Global
 		{63E4CEB5-A1AF-4A3B-8877-615C8893FC93} = {CC89AA95-2219-4CA2-B1DC-94D48503BB49}
 		{9D29F423-00F3-4558-B451-8CF06254D387} = {1AC093CF-244D-408F-A8EC-4F9DA34CF787}
 		{EC4C9F0E-5352-4273-811A-676B4616E7F0} = {1AC093CF-244D-408F-A8EC-4F9DA34CF787}
+		{45CFE133-9260-40AA-8AC0-DECA0B49E927} = {1AC093CF-244D-408F-A8EC-4F9DA34CF787}
 	EndGlobalSection
 EndGlobal

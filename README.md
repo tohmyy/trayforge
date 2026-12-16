@@ -13,7 +13,7 @@ The idea of a single icon that hosts optional modules was inspired by modular me
 | Keep Awake | Included. Off until you enable it. |
 | Clipboard history | Included. Off until you enable it. |
 | Paste as plain text | Included. Off until you enable it. |
-| Text snippets | Planned |
+| Text snippets | Included. Off until you enable it. |
 | URL cleaner | Planned |
 | Color picker | Planned |
 | Screenshot and annotate | Planned |
@@ -42,6 +42,7 @@ The shell is a .NET 8 WPF application. WPF provides the settings window, and the
 - **Trayforge.Modules.KeepAwake** calls `SetThreadExecutionState` while it is on. The request ends when you turn the module off or quit Trayforge. Its setting, "Keep the display on", is off by default, so the screen can still sleep.
 - **Trayforge.Modules.ClipboardHistory** records plain text you copy while it is on. Entries are stored in the module folder and shown in a small window. Choose an entry to copy it again. The window's search box filters the list as you type. Up and down move the highlight, and Enter copies it. Pictures and other non-text data are ignored, and the same text is not recorded twice in a row. The module's settings set a maximum number of entries (the oldest are dropped past that), a pause switch, and a clear action that asks before it removes the saved list. The window opens when you turn the module on. If you close it, right-click the tray icon and choose Show clipboard history.
 - **Trayforge.Modules.PastePlainText** adds Paste as plain text to the tray menu while the module is on. The command puts the clipboard back as Unicode text, dropping formatting such as RTF and HTML, and pastes it into the foreground window. If the clipboard has no text, it does nothing.
+- **Trayforge.Modules.TextSnippets** keeps named bits of text on this machine. Add, edit, delete, and copy them in the settings window. Copy puts that snippet's text on the clipboard. The list is stored as JSON in the module folder, and it stays there when the module is off.
 
 Built-in modules are compiled into the application. "Not loaded" means Trayforge does not create the module object and does not start its work. Loading optional assemblies only when their module is enabled is a later roadmap item.
 
@@ -97,7 +98,7 @@ The window remembers the module you had selected (`lastSelectedModuleId`) and se
 
 Start with Windows is off until you turn it on in the settings window. When it is on, Trayforge registers a per-user Run value so it opens when you sign in. Turning it off removes that value. The choice is stored as `startWithWindows`.
 
-Module files that are not settings, such as clipboard history, belong under `%APPDATA%\Trayforge\modules\<module-id>\`. That folder is created when the module asks for it. Clipboard history writes `history.json` there.
+Module files that are not settings, such as clipboard history, belong under `%APPDATA%\Trayforge\modules\<module-id>\`. That folder is created when the module asks for it. Clipboard history writes `history.json` there. Text snippets write `snippets.json` there.
 
 ## Contributing
 

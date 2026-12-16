@@ -11,6 +11,7 @@ using System.Windows.Media.Imaging;
 using Trayforge.Core.Modules;
 using Trayforge.Core.Settings;
 using Trayforge.Core.Shell;
+using Trayforge.Modules.TextSnippets;
 
 namespace Trayforge.Shell;
 
@@ -23,6 +24,7 @@ public partial class SettingsWindow : Window
     private readonly SettingsWindowState _state;
     private readonly WindowsStartup _startup;
     private readonly ActivityLog _activity;
+    private readonly TextSnippetStore _snippets;
     private readonly Action _quit;
     private readonly List<ModuleRow> _rows = new();
     private string? _fieldsFor;
@@ -34,7 +36,8 @@ public partial class SettingsWindow : Window
         Action quit,
         IFileExplorer explorer,
         WindowsStartup startup,
-        ActivityLog activity)
+        ActivityLog activity,
+        TextSnippetStore snippets)
     {
         ArgumentNullException.ThrowIfNull(modules);
         ArgumentNullException.ThrowIfNull(settings);
@@ -42,6 +45,7 @@ public partial class SettingsWindow : Window
         ArgumentNullException.ThrowIfNull(explorer);
         ArgumentNullException.ThrowIfNull(startup);
         ArgumentNullException.ThrowIfNull(activity);
+        ArgumentNullException.ThrowIfNull(snippets);
 
         InitializeComponent();
         _modules = modules;
@@ -49,6 +53,7 @@ public partial class SettingsWindow : Window
         _state = new SettingsWindowState(settings, explorer);
         _startup = startup;
         _activity = activity;
+        _snippets = snippets;
         _quit = quit;
 
         var version = typeof(App).Assembly.GetName().Version;
@@ -396,6 +401,12 @@ public partial class SettingsWindow : Window
     private void RebuildFields(ModuleRow row)
     {
         FieldsPanel.Children.Clear();
+        if (string.Equals(row.Id, TextSnippetsModule.ModuleId, StringComparison.Ordinal))
+        {
+            FieldsPanel.Children.Add(new SnippetEditor(_snippets));
+            return;
+        }
+
         if (row.Section.Fields.Count == 0 && row.Section.Actions.Count == 0)
         {
             FieldsPanel.Children.Add(new TextBlock
