@@ -401,13 +401,9 @@ public partial class SettingsWindow : Window
     private void RebuildFields(ModuleRow row)
     {
         FieldsPanel.Children.Clear();
-        if (string.Equals(row.Id, TextSnippetsModule.ModuleId, StringComparison.Ordinal))
-        {
-            FieldsPanel.Children.Add(new SnippetEditor(_snippets));
-            return;
-        }
-
-        if (row.Section.Fields.Count == 0 && row.Section.Actions.Count == 0)
+        var snippets = string.Equals(row.Id, TextSnippetsModule.ModuleId, StringComparison.Ordinal);
+        var hasOptions = row.Section.Fields.Count > 0 || row.Section.Actions.Count > 0;
+        if (!hasOptions && !snippets)
         {
             FieldsPanel.Children.Add(new TextBlock
             {
@@ -415,6 +411,12 @@ public partial class SettingsWindow : Window
                 Foreground = (Brush)FindResource("MutedBrush"),
                 TextWrapping = TextWrapping.Wrap
             });
+            return;
+        }
+
+        if (!hasOptions)
+        {
+            FieldsPanel.Children.Add(new SnippetEditor(_snippets));
             return;
         }
 
@@ -452,6 +454,11 @@ public partial class SettingsWindow : Window
         foreach (var action in row.Section.Actions)
         {
             AddAction(row.Id, action);
+        }
+
+        if (snippets)
+        {
+            FieldsPanel.Children.Add(new SnippetEditor(_snippets) { Margin = new Thickness(0, 16, 0, 0) });
         }
     }
 

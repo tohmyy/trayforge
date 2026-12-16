@@ -3,7 +3,8 @@
     <TargetFramework>net8.0</TargetFramework>
     <RootNamespace>Trayforge.Modules.TextSnippets</RootNamespace>
     <AssemblyName>Trayforge.Modules.TextSnippets</AssemblyName>
-    <Description>Text snippets module for Trayforge. Stores named text as JSON in the module folder.</Description>
+    <Description>Text snippets module for Trayforge. Stores named text as JSON in the module folder and can expand a typed token.</Description>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
