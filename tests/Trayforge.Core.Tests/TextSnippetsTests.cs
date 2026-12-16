@@ -226,7 +226,9 @@ public class TextSnippetsTests
     public void Factory_metadata_matches_the_module()
     {
         using var temp = new TempDirectory();
-        var factory = new TextSnippetsModuleFactory(TextSnippetStore.Load(temp.Path, new FakeSnippetClipboard()));
+        var factory = new TextSnippetsModuleFactory(
+            TextSnippetStore.Load(temp.Path, new FakeSnippetClipboard()),
+            new FakeKeyboardHook());
 
         using var module = factory.Create();
 
@@ -235,8 +237,11 @@ public class TextSnippetsTests
         Assert.Equal("Text snippets", module.Name);
         Assert.Equal(factory.Name, module.Name);
         Assert.Equal(factory.Description, module.Description);
-        Assert.Equal("Snippets", factory.SettingsSection.Title);
-        Assert.Empty(factory.SettingsSection.Fields);
+        Assert.Equal("Expansion", factory.SettingsSection.Title);
+        var prefix = Assert.Single(factory.SettingsSection.Fields);
+        Assert.Equal(TextSnippetsModule.ExpansionPrefixSetting, prefix.Key);
+        Assert.Equal(SettingKind.Text, prefix.Kind);
+        Assert.Equal(string.Empty, prefix.StringDefault);
         Assert.Empty(factory.SettingsSection.Actions);
     }
 
@@ -249,7 +254,7 @@ public class TextSnippetsTests
         var store = TextSnippetStore.Load(temp.Path, clipboard);
         var (settings, _) = SettingsFactory.Create();
         var log = new ListModuleLog();
-        using var module = new TextSnippetsModule(store);
+        using var module = new TextSnippetsModule(store, new FakeKeyboardHook());
 
         module.Enable(new ModuleContext(TextSnippetsModule.ModuleId, settings, log, temp.Path));
 
@@ -275,7 +280,7 @@ public class TextSnippetsTests
         File.WriteAllText(Path.Combine(temp.Path, TextSnippetStore.FileName), "{not json");
         var (settings, _) = SettingsFactory.Create();
         var log = new ListModuleLog();
-        using var module = new TextSnippetsModule(store);
+        using var module = new TextSnippetsModule(store, new FakeKeyboardHook());
 
         module.Enable(new ModuleContext(TextSnippetsModule.ModuleId, settings, log, temp.Path));
 

@@ -131,7 +131,7 @@ public partial class App : Application
             Path.Combine(TrayforgePaths.ModuleStorageRoot(), TextSnippetsModule.ModuleId),
             new SnippetClipboard());
         _snippets = snippets;
-        registry.Register(new TextSnippetsModuleFactory(snippets));
+        registry.Register(new TextSnippetsModuleFactory(snippets, new Win32KeyboardHook()));
 
         _activity = new ActivityLog(inner: new TraceModuleLog());
         _host = new ModuleHost(registry, settings, _activity, TrayforgePaths.ModuleStorageRoot());
