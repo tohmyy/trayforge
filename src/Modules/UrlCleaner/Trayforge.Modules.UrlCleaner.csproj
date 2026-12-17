@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Trayforge.Modules.UrlCleaner</RootNamespace>
+    <AssemblyName>Trayforge.Modules.UrlCleaner</AssemblyName>
+    <Description>URL cleaner module for Trayforge. Removes tracking parameters from copied http and https links.</Description>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Trayforge.Core\Trayforge.Core.csproj" />
+  </ItemGroup>
+</Project>
