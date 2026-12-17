@@ -28,6 +28,7 @@
     <ProjectReference Include="..\Modules\ClipboardHistory\Trayforge.Modules.ClipboardHistory.csproj" />
     <ProjectReference Include="..\Modules\PastePlainText\Trayforge.Modules.PastePlainText.csproj" />
     <ProjectReference Include="..\Modules\TextSnippets\Trayforge.Modules.TextSnippets.csproj" />
+    <ProjectReference Include="..\Modules\UrlCleaner\Trayforge.Modules.UrlCleaner.csproj" />
   </ItemGroup>
 
   <ItemGroup>

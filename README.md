@@ -14,7 +14,7 @@ The idea of a single icon that hosts optional modules was inspired by modular me
 | Clipboard history | Included. Off until you enable it. |
 | Paste as plain text | Included. Off until you enable it. |
 | Text snippets | Included. Off until you enable it. |
-| URL cleaner | Planned |
+| URL cleaner | Included. Off until you enable it. |
 | Color picker | Planned |
 | Screenshot and annotate | Planned |
 | File shelf | Planned |
@@ -43,6 +43,7 @@ The shell is a .NET 8 WPF application. WPF provides the settings window, and the
 - **Trayforge.Modules.ClipboardHistory** records plain text you copy while it is on. Entries are stored in the module folder and shown in a small window. Choose an entry to copy it again. The window's search box filters the list as you type. Up and down move the highlight, and Enter copies it. Pictures and other non-text data are ignored, and the same text is not recorded twice in a row. The module's settings set a maximum number of entries (the oldest are dropped past that), a pause switch, and a clear action that asks before it removes the saved list. The window opens when you turn the module on. If you close it, right-click the tray icon and choose Show clipboard history.
 - **Trayforge.Modules.PastePlainText** adds Paste as plain text to the tray menu while the module is on. The command puts the clipboard back as Unicode text, dropping formatting such as RTF and HTML, and pastes it into the foreground window. If the clipboard has no text, it does nothing.
 - **Trayforge.Modules.TextSnippets** keeps named bits of text on this machine. Add, edit, delete, and copy them in the settings window. Copy puts that snippet's text on the clipboard. The list is stored as JSON in the module folder, and it stays there when the module is off. While the module is on, an expansion prefix (blank, so off, until you set one) replaces a typed token such as `;addr` with that snippet.
+- **Trayforge.Modules.UrlCleaner** watches the clipboard while it is on. A copied http or https link is put back without the tracking parameters `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`, `gclid`, and `fbclid`. The rest of the link, including the part after `#`, stays. Other clipboard text is left as it is.
 
 Built-in modules are compiled into the application. "Not loaded" means Trayforge does not create the module object and does not start its work. Loading optional assemblies only when their module is enabled is a later roadmap item.
 

@@ -10,6 +10,7 @@ using Trayforge.Modules.ClipboardHistory;
 using Trayforge.Modules.KeepAwake;
 using Trayforge.Modules.PastePlainText;
 using Trayforge.Modules.TextSnippets;
+using Trayforge.Modules.UrlCleaner;
 using Trayforge.Shell;
 
 namespace Trayforge;
@@ -132,6 +133,9 @@ public partial class App : Application
             new SnippetClipboard());
         _snippets = snippets;
         registry.Register(new TextSnippetsModuleFactory(snippets, new Win32KeyboardHook()));
+        registry.Register(new UrlCleanerModuleFactory(
+            new Win32UrlCleanerClipboard(),
+            new Win32UrlCleanerChangeSource()));
 
         _activity = new ActivityLog(inner: new TraceModuleLog());
         _host = new ModuleHost(registry, settings, _activity, TrayforgePaths.ModuleStorageRoot());
