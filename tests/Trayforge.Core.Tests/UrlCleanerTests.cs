@@ -20,7 +20,11 @@ public class UrlCleanerTests
     [Fact]
     public void Factory_metadata_matches_the_module()
     {
-        var factory = new UrlCleanerModuleFactory(new FakeClipboard(), new FakeClipboardChanges());
+        using var temp = new TempDirectory();
+        var factory = new UrlCleanerModuleFactory(
+            new FakeClipboard(),
+            new FakeClipboardChanges(),
+            UrlCleanerPreviewStore.Load(temp.Path));
 
         using var module = factory.Create();
 
@@ -29,8 +33,21 @@ public class UrlCleanerTests
         Assert.Equal(factory.Name, module.Name);
         Assert.Equal(factory.Description, module.Description);
         Assert.Equal("Links", factory.SettingsSection.Title);
-        Assert.Empty(factory.SettingsSection.Fields);
         Assert.Empty(factory.SettingsSection.Actions);
+        Assert.Equal(2, factory.SettingsSection.Fields.Count);
+
+        var strip = factory.SettingsSection.Fields[0];
+        var keep = factory.SettingsSection.Fields[1];
+        Assert.Equal(UrlCleanerModule.StripParametersSetting, strip.Key);
+        Assert.Equal("Also strip", strip.Label);
+        Assert.Equal(SettingKind.Text, strip.Kind);
+        Assert.Equal(string.Empty, strip.StringDefault);
+        Assert.Contains("utm does not remove utm_source", strip.Description, StringComparison.Ordinal);
+        Assert.Equal(UrlCleanerModule.KeepParametersSetting, keep.Key);
+        Assert.Equal("Always keep", keep.Label);
+        Assert.Equal(SettingKind.Text, keep.Kind);
+        Assert.Equal(string.Empty, keep.StringDefault);
+        Assert.Contains("built-in list", keep.Description, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -203,7 +220,8 @@ public class UrlCleanerTests
         {
             StartError = new InvalidOperationException("Couldn't create the clipboard listener.")
         };
-        using var module = new UrlCleanerModule(clipboard, changes);
+        using var storage = new TempDirectory();
+        using var module = new UrlCleanerModule(clipboard, changes, UrlCleanerPreviewStore.Load(storage.Path));
         var (settings, _) = SettingsFactory.Create();
         var context = new ModuleContext(UrlCleanerModule.ModuleId, settings, new ListModuleLog(), "memory://url-cleaner");
 
@@ -243,6 +261,7 @@ public class UrlCleanerTests
     private sealed class Fixture : IDisposable
     {
         private readonly ISettingsReader _settings;
+        private readonly TempDirectory _storage = new();
 
         public Fixture()
         {
@@ -250,7 +269,7 @@ public class UrlCleanerTests
             Changes = new FakeClipboardChanges();
             Log = new ListModuleLog();
             (_settings, _) = SettingsFactory.Create();
-            Module = new UrlCleanerModule(Clipboard, Changes);
+            Module = new UrlCleanerModule(Clipboard, Changes, UrlCleanerPreviewStore.Load(_storage.Path));
             Clipboard.OnWrite = () =>
             {
                 if (Clipboard.RaiseOnWrite)
@@ -271,7 +290,11 @@ public class UrlCleanerTests
         public void Enable()
             => Module.Enable(new ModuleContext(UrlCleanerModule.ModuleId, _settings, Log, "memory://url-cleaner"));
 
-        public void Dispose() => Module.Dispose();
+        public void Dispose()
+        {
+            Module.Dispose();
+            _storage.Dispose();
+        }
     }
 
     private sealed class FakeClipboard : IClipboard

@@ -12,6 +12,7 @@ using Trayforge.Core.Modules;
 using Trayforge.Core.Settings;
 using Trayforge.Core.Shell;
 using Trayforge.Modules.TextSnippets;
+using Trayforge.Modules.UrlCleaner;
 
 namespace Trayforge.Shell;
 
@@ -25,6 +26,7 @@ public partial class SettingsWindow : Window
     private readonly WindowsStartup _startup;
     private readonly ActivityLog _activity;
     private readonly TextSnippetStore _snippets;
+    private readonly UrlCleanerPreviewStore _urlPreview;
     private readonly Action _quit;
     private readonly List<ModuleRow> _rows = new();
     private string? _fieldsFor;
@@ -37,7 +39,8 @@ public partial class SettingsWindow : Window
         IFileExplorer explorer,
         WindowsStartup startup,
         ActivityLog activity,
-        TextSnippetStore snippets)
+        TextSnippetStore snippets,
+        UrlCleanerPreviewStore urlPreview)
     {
         ArgumentNullException.ThrowIfNull(modules);
         ArgumentNullException.ThrowIfNull(settings);
@@ -46,6 +49,7 @@ public partial class SettingsWindow : Window
         ArgumentNullException.ThrowIfNull(startup);
         ArgumentNullException.ThrowIfNull(activity);
         ArgumentNullException.ThrowIfNull(snippets);
+        ArgumentNullException.ThrowIfNull(urlPreview);
 
         InitializeComponent();
         _modules = modules;
@@ -54,6 +58,7 @@ public partial class SettingsWindow : Window
         _startup = startup;
         _activity = activity;
         _snippets = snippets;
+        _urlPreview = urlPreview;
         _quit = quit;
 
         var version = typeof(App).Assembly.GetName().Version;
@@ -460,6 +465,11 @@ public partial class SettingsWindow : Window
         {
             FieldsPanel.Children.Add(new SnippetEditor(_snippets) { Margin = new Thickness(0, 16, 0, 0) });
         }
+
+        if (string.Equals(row.Id, UrlCleanerModule.ModuleId, StringComparison.Ordinal))
+        {
+            FieldsPanel.Children.Add(new UrlCleanerPreviewView(_urlPreview) { Margin = new Thickness(0, 16, 0, 0) });
+        }
     }
 
     private void AddBooleanField(string moduleId, SettingField field)
@@ -524,11 +534,23 @@ public partial class SettingsWindow : Window
             Text = _settings.GetString(moduleId, field.Key) ?? field.StringDefault ?? string.Empty,
             Padding = new Thickness(8, 6, 8, 6)
         };
+        if (IsParameterList(moduleId, field.Key))
+        {
+            box.AcceptsReturn = true;
+            box.TextWrapping = TextWrapping.Wrap;
+            box.MinHeight = 72;
+            box.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+        }
         var key = field.Key;
         box.LostFocus += (_, _) => SaveString(moduleId, key, box.Text);
         FieldsPanel.Children.Add(box);
         AddFieldDescription(field.Description);
     }
+
+    private static bool IsParameterList(string moduleId, string key)
+        => string.Equals(moduleId, UrlCleanerModule.ModuleId, StringComparison.Ordinal)
+           && (string.Equals(key, UrlCleanerModule.StripParametersSetting, StringComparison.Ordinal)
+               || string.Equals(key, UrlCleanerModule.KeepParametersSetting, StringComparison.Ordinal));
 
     private void AddFieldDescription(string? description)
     {

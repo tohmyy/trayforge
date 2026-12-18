@@ -3,7 +3,7 @@
     <TargetFramework>net8.0</TargetFramework>
     <RootNamespace>Trayforge.Modules.UrlCleaner</RootNamespace>
     <AssemblyName>Trayforge.Modules.UrlCleaner</AssemblyName>
-    <Description>URL cleaner module for Trayforge. Removes tracking parameters from copied http and https links.</Description>
+    <Description>URL cleaner module for Trayforge. Removes tracking parameters from copied http and https links, with extra strip and keep lists.</Description>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 

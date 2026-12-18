@@ -32,6 +32,7 @@ public partial class App : Application
     private ClipboardHistoryView? _clipboardHistory;
     private PastePlainTextCommands? _pasteCommands;
     private TextSnippetStore? _snippets;
+    private UrlCleanerPreviewStore? _urlPreview;
     private bool _exiting;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -133,9 +134,13 @@ public partial class App : Application
             new SnippetClipboard());
         _snippets = snippets;
         registry.Register(new TextSnippetsModuleFactory(snippets, new Win32KeyboardHook()));
+        var urlPreview = UrlCleanerPreviewStore.Load(
+            Path.Combine(TrayforgePaths.ModuleStorageRoot(), UrlCleanerModule.ModuleId));
+        _urlPreview = urlPreview;
         registry.Register(new UrlCleanerModuleFactory(
             new Win32UrlCleanerClipboard(),
-            new Win32UrlCleanerChangeSource()));
+            new Win32UrlCleanerChangeSource(),
+            urlPreview));
 
         _activity = new ActivityLog(inner: new TraceModuleLog());
         _host = new ModuleHost(registry, settings, _activity, TrayforgePaths.ModuleStorageRoot());
@@ -235,7 +240,7 @@ public partial class App : Application
 
     private void ShowSettings()
     {
-        if (_exiting || _modules is null || _settings is null || _startup is null || _activity is null || _snippets is null)
+        if (_exiting || _modules is null || _settings is null || _startup is null || _activity is null || _snippets is null || _urlPreview is null)
         {
             return;
         }
@@ -246,7 +251,7 @@ public partial class App : Application
             return;
         }
 
-        _settingsWindow = new SettingsWindow(_modules, _settings, Quit, new ExplorerFileSelector(), _startup, _activity, _snippets);
+        _settingsWindow = new SettingsWindow(_modules, _settings, Quit, new ExplorerFileSelector(), _startup, _activity, _snippets, _urlPreview);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
         BringToFront(_settingsWindow);

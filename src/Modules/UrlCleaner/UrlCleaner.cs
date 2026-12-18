@@ -1,7 +1,9 @@
 namespace Trayforge.Modules.UrlCleaner;
 
 /// <summary>
-/// Removes a fixed set of tracking parameters from a copied http or https URL.
+/// Removes tracking parameters from a copied http or https URL.
+/// The built-in set is removed unless <see cref="UrlParameterRules"/> keeps that name.
+/// Extra names are removed the same way. A kept name wins over both lists.
 /// The fragment, from the first <c>#</c> to the end, is kept as it was and is not searched.
 /// Anything that is not a single http or https URL is left alone.
 /// </summary>
@@ -22,15 +24,21 @@ public static class UrlCleaner
         "fbclid"
     };
 
-    private static readonly HashSet<string> TrackingParameterSet = new(TrackingParameters, StringComparer.OrdinalIgnoreCase);
-
     /// <summary>
-    /// The URL with built-in tracking parameters removed, or null when <paramref name="text"/>
+    /// The URL with tracking parameters removed, or null when <paramref name="text"/>
     /// should be left on the clipboard. Null covers a non-URL, a URL that is not http or https,
-    /// and an http or https URL that has none of those parameters.
+    /// and an http or https URL that loses nothing under <paramref name="rules"/>.
+    /// A null rules value uses the built-in list only.
     /// Surrounding whitespace is ignored. The fragment is preserved exactly.
     /// </summary>
-    public static string? Clean(string? text)
+    public static string? Clean(string? text, UrlParameterRules? rules = null)
+        => Rewrite(text, rules)?.After;
+
+    /// <summary>
+    /// The copied URL and the URL that should replace it, or null when the clipboard
+    /// should be left alone. See <see cref="Clean"/> for what is left alone.
+    /// </summary>
+    public static UrlCleanerPreview? Rewrite(string? text, UrlParameterRules? rules = null)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -43,13 +51,14 @@ public static class UrlCleaner
             return null;
         }
 
-        var cleaned = RemoveTrackingParameters(trimmed);
+        var effective = rules ?? UrlParameterRules.BuiltInOnly;
+        var cleaned = RemoveParameters(trimmed, effective);
         if (string.Equals(cleaned, trimmed, StringComparison.Ordinal))
         {
             return null;
         }
 
-        return cleaned;
+        return new UrlCleanerPreview(trimmed, cleaned);
     }
 
     private static bool IsHttpUrl(string text)
@@ -92,7 +101,7 @@ public static class UrlCleaner
         return false;
     }
 
-    private static string RemoveTrackingParameters(string url)
+    private static string RemoveParameters(string url, UrlParameterRules rules)
     {
         var fragmentStart = url.IndexOf('#', StringComparison.Ordinal);
         var beforeFragment = fragmentStart >= 0 ? url[..fragmentStart] : url;
@@ -110,7 +119,7 @@ public static class UrlCleaner
         var removed = false;
         foreach (var part in query.Split('&'))
         {
-            if (IsTrackingParameter(part))
+            if (ShouldRemove(part, rules))
             {
                 removed = true;
                 continue;
@@ -137,7 +146,7 @@ public static class UrlCleaner
         return string.Concat(prefix, "?", string.Join('&', kept), fragment);
     }
 
-    private static bool IsTrackingParameter(string part)
+    private static bool ShouldRemove(string part, UrlParameterRules rules)
     {
         if (part.Length == 0)
         {
@@ -146,6 +155,6 @@ public static class UrlCleaner
 
         var equals = part.IndexOf('=', StringComparison.Ordinal);
         var name = equals >= 0 ? part[..equals] : part;
-        return name.Length > 0 && TrackingParameterSet.Contains(name);
+        return name.Length > 0 && rules.ShouldRemove(name);
     }
 }
