@@ -7,6 +7,7 @@ using Trayforge.Core.Modules;
 using Trayforge.Core.Settings;
 using Trayforge.Core.Shell;
 using Trayforge.Modules.ClipboardHistory;
+using Trayforge.Modules.ColorPicker;
 using Trayforge.Modules.KeepAwake;
 using Trayforge.Modules.PastePlainText;
 using Trayforge.Modules.TextSnippets;
@@ -33,6 +34,8 @@ public partial class App : Application
     private PastePlainTextCommands? _pasteCommands;
     private TextSnippetStore? _snippets;
     private UrlCleanerPreviewStore? _urlPreview;
+    private ColorPickerStore? _recentColors;
+    private ColorPickerCommands? _colorCommands;
     private bool _exiting;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -141,6 +144,18 @@ public partial class App : Application
             new Win32UrlCleanerClipboard(),
             new Win32UrlCleanerChangeSource(),
             urlPreview));
+        var colorClipboard = new Win32ColorPickerClipboard();
+        var recentColors = ColorPickerStore.Load(
+            Path.Combine(TrayforgePaths.ModuleStorageRoot(), ColorPickerModule.ModuleId),
+            colorClipboard);
+        _recentColors = recentColors;
+        var colorCommands = new ColorPickerCommands(
+            new ColorEyedropper(),
+            new Win32ScreenPixelReader(),
+            colorClipboard,
+            recentColors);
+        _colorCommands = colorCommands;
+        registry.Register(new ColorPickerModuleFactory(colorCommands, recentColors));
 
         _activity = new ActivityLog(inner: new TraceModuleLog());
         _host = new ModuleHost(registry, settings, _activity, TrayforgePaths.ModuleStorageRoot());
@@ -190,6 +205,11 @@ public partial class App : Application
             commands.Add(new TrayCommand("Paste as plain text", PasteAsPlainText));
         }
 
+        if (_colorCommands is { IsAvailable: true })
+        {
+            commands.Add(new TrayCommand("Pick a color", PickColor));
+        }
+
         return commands.ToArray();
     }
 
@@ -210,10 +230,34 @@ public partial class App : Application
         }
     }
 
+    private void PickColor()
+    {
+        if (_colorCommands is not { IsAvailable: true })
+        {
+            return;
+        }
+
+        try
+        {
+            _colorCommands.Pick();
+        }
+        catch (Exception ex) when (IsPickFailure(ex))
+        {
+            MessageBox.Show(ex.Message, "Trayforge", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private static bool IsPasteFailure(Exception exception)
         => exception is ArgumentException
             or InvalidOperationException
             or PlatformNotSupportedException;
+
+    private static bool IsPickFailure(Exception exception)
+        => exception is ArgumentException
+            or InvalidOperationException
+            or IOException
+            or PlatformNotSupportedException
+            or UnauthorizedAccessException;
 
     private void ShowSettingsFromAnyThread()
     {
@@ -240,7 +284,7 @@ public partial class App : Application
 
     private void ShowSettings()
     {
-        if (_exiting || _modules is null || _settings is null || _startup is null || _activity is null || _snippets is null || _urlPreview is null)
+        if (_exiting || _modules is null || _settings is null || _startup is null || _activity is null || _snippets is null || _urlPreview is null || _recentColors is null)
         {
             return;
         }
@@ -251,7 +295,7 @@ public partial class App : Application
             return;
         }
 
-        _settingsWindow = new SettingsWindow(_modules, _settings, Quit, new ExplorerFileSelector(), _startup, _activity, _snippets, _urlPreview);
+        _settingsWindow = new SettingsWindow(_modules, _settings, Quit, new ExplorerFileSelector(), _startup, _activity, _snippets, _urlPreview, _recentColors);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
         BringToFront(_settingsWindow);

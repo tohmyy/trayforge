@@ -11,6 +11,7 @@ using System.Windows.Media.Imaging;
 using Trayforge.Core.Modules;
 using Trayforge.Core.Settings;
 using Trayforge.Core.Shell;
+using Trayforge.Modules.ColorPicker;
 using Trayforge.Modules.TextSnippets;
 using Trayforge.Modules.UrlCleaner;
 
@@ -27,6 +28,7 @@ public partial class SettingsWindow : Window
     private readonly ActivityLog _activity;
     private readonly TextSnippetStore _snippets;
     private readonly UrlCleanerPreviewStore _urlPreview;
+    private readonly ColorPickerStore _recentColors;
     private readonly Action _quit;
     private readonly List<ModuleRow> _rows = new();
     private string? _fieldsFor;
@@ -40,7 +42,8 @@ public partial class SettingsWindow : Window
         WindowsStartup startup,
         ActivityLog activity,
         TextSnippetStore snippets,
-        UrlCleanerPreviewStore urlPreview)
+        UrlCleanerPreviewStore urlPreview,
+        ColorPickerStore recentColors)
     {
         ArgumentNullException.ThrowIfNull(modules);
         ArgumentNullException.ThrowIfNull(settings);
@@ -50,6 +53,7 @@ public partial class SettingsWindow : Window
         ArgumentNullException.ThrowIfNull(activity);
         ArgumentNullException.ThrowIfNull(snippets);
         ArgumentNullException.ThrowIfNull(urlPreview);
+        ArgumentNullException.ThrowIfNull(recentColors);
 
         InitializeComponent();
         _modules = modules;
@@ -59,6 +63,7 @@ public partial class SettingsWindow : Window
         _activity = activity;
         _snippets = snippets;
         _urlPreview = urlPreview;
+        _recentColors = recentColors;
         _quit = quit;
 
         var version = typeof(App).Assembly.GetName().Version;
@@ -407,8 +412,9 @@ public partial class SettingsWindow : Window
     {
         FieldsPanel.Children.Clear();
         var snippets = string.Equals(row.Id, TextSnippetsModule.ModuleId, StringComparison.Ordinal);
+        var colors = string.Equals(row.Id, ColorPickerModule.ModuleId, StringComparison.Ordinal);
         var hasOptions = row.Section.Fields.Count > 0 || row.Section.Actions.Count > 0;
-        if (!hasOptions && !snippets)
+        if (!hasOptions && !snippets && !colors)
         {
             FieldsPanel.Children.Add(new TextBlock
             {
@@ -421,7 +427,16 @@ public partial class SettingsWindow : Window
 
         if (!hasOptions)
         {
-            FieldsPanel.Children.Add(new SnippetEditor(_snippets));
+            if (snippets)
+            {
+                FieldsPanel.Children.Add(new SnippetEditor(_snippets));
+            }
+
+            if (colors)
+            {
+                FieldsPanel.Children.Add(new RecentColorsView(_recentColors));
+            }
+
             return;
         }
 
@@ -469,6 +484,11 @@ public partial class SettingsWindow : Window
         if (string.Equals(row.Id, UrlCleanerModule.ModuleId, StringComparison.Ordinal))
         {
             FieldsPanel.Children.Add(new UrlCleanerPreviewView(_urlPreview) { Margin = new Thickness(0, 16, 0, 0) });
+        }
+
+        if (colors)
+        {
+            FieldsPanel.Children.Add(new RecentColorsView(_recentColors) { Margin = new Thickness(0, 16, 0, 0) });
         }
     }
 
