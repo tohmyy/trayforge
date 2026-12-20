@@ -44,7 +44,7 @@ The shell is a .NET 8 WPF application. WPF provides the settings window, and the
 - **Trayforge.Modules.PastePlainText** adds Paste as plain text to the tray menu while the module is on. The command puts the clipboard back as Unicode text, dropping formatting such as RTF and HTML, and pastes it into the foreground window. If the clipboard has no text, it does nothing.
 - **Trayforge.Modules.TextSnippets** keeps named bits of text on this machine. Add, edit, delete, and copy them in the settings window. Copy puts that snippet's text on the clipboard. The list is stored as JSON in the module folder, and it stays there when the module is off. While the module is on, an expansion prefix (blank, so off, until you set one) replaces a typed token such as `;addr` with that snippet.
 - **Trayforge.Modules.UrlCleaner** watches the clipboard while it is on. A copied http or https link is put back without the tracking parameters `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`, `gclid`, and `fbclid`. Settings can name extra parameters to strip, and parameters to always keep. A kept parameter stays even when it is in that built-in list. The rest of the link, including the part after `#`, stays. Other clipboard text is left as it is. The settings window shows the last link this module cleaned.
-- **Trayforge.Modules.ColorPicker** adds Pick a color to the tray menu while the module is on. Click a pixel to copy its hex color, or press Esc to cancel. The last few colors are stored in the module folder, and Settings can copy one of them again.
+- **Trayforge.Modules.ColorPicker** adds Pick a color to the tray menu while the module is on. Click a pixel to copy its color, or press Esc to cancel. Settings chooses hex, RGB, or HSL, and remembers the last format used. The last few colors are stored in the module folder, and Settings can copy one of them again.
 
 Built-in modules are compiled into the application. "Not loaded" means Trayforge does not create the module object and does not start its work. Loading optional assemblies only when their module is enabled is a later roadmap item.
 
@@ -100,7 +100,7 @@ The window remembers the module you had selected (`lastSelectedModuleId`) and se
 
 Start with Windows is off until you turn it on in the settings window. When it is on, Trayforge registers a per-user Run value so it opens when you sign in. Turning it off removes that value. The choice is stored as `startWithWindows`.
 
-Module files that are not settings, such as clipboard history, belong under `%APPDATA%\Trayforge\modules\<module-id>\`. That folder is created when the module asks for it. Clipboard history writes `history.json` there. Text snippets write `snippets.json` there. URL cleaner writes `last-cleaned.json` there when it rewrites a link. Color picker writes `recent.json` there.
+Module files that are not settings, such as clipboard history, belong under `%APPDATA%\Trayforge\modules\<module-id>\`. That folder is created when the module asks for it. Clipboard history writes `history.json` there. Text snippets write `snippets.json` there. URL cleaner writes `last-cleaned.json` there when it rewrites a link. Color picker writes `recent.json` there, including the last copy format.
 
 ## Contributing
 

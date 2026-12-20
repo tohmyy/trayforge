@@ -6,10 +6,11 @@ using System.Text.Json.Nodes;
 namespace Trayforge.Modules.ColorPicker;
 
 /// <summary>
-/// The last few sampled colors, stored as JSON in the module directory.
+/// The last few sampled colors and the last copy format, stored as JSON in the module directory.
 /// The newest color is first. The list keeps at most <see cref="MaxColors"/> entries.
 /// Sampling or copying a color that is already in the list moves that color to the front.
-/// A missing file is an empty list. A file that is not JSON is moved aside and the list is left empty.
+/// Colors stay stored as <c>#RRGGBB</c>. Copying writes the remembered format.
+/// A missing file is an empty list and hex. A file that is not JSON is moved aside and the list is left empty.
 /// </summary>
 public sealed class ColorPickerStore
 {
@@ -31,6 +32,7 @@ public sealed class ColorPickerStore
     private readonly string _directory;
     private readonly IClipboard _clipboard;
     private readonly List<string> _colors = new();
+    private ColorFormat _format = ColorFormats.Default;
     private string? _loadProblem;
     private bool _recoveredUnreadable;
 
@@ -51,6 +53,20 @@ public sealed class ColorPickerStore
             lock (_gate)
             {
                 return _colors.ToArray();
+            }
+        }
+    }
+
+    /// <summary>
+    /// The last format used to copy a color. Hex until the user chooses another format.
+    /// </summary>
+    public ColorFormat Format
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _format;
             }
         }
     }
@@ -138,12 +154,65 @@ public sealed class ColorPickerStore
     }
 
     /// <summary>
-    /// Copies a saved color back to the clipboard. Returns false when <paramref name="hex"/>
-    /// is not in the list. An older color is moved to the front after the write succeeds.
+    /// Remembers <paramref name="format"/> as the last format used and writes the file.
+    /// Choosing the format that is already saved does nothing.
+    /// A failed write leaves the previous format in place.
+    /// </summary>
+    public void SetFormat(ColorFormat format)
+    {
+        if (!ColorFormats.IsDefined(format))
+        {
+            throw new ArgumentOutOfRangeException(nameof(format), format, "The copy format must be hex, RGB, or HSL.");
+        }
+
+        ColorFormat previous;
+        string? previousProblem;
+        var previousRecovered = false;
+        lock (_gate)
+        {
+            if (_format == format)
+            {
+                return;
+            }
+
+            previous = _format;
+            previousProblem = _loadProblem;
+            previousRecovered = _recoveredUnreadable;
+            _format = format;
+            _loadProblem = null;
+            _recoveredUnreadable = false;
+        }
+
+        var saved = false;
+        try
+        {
+            Save();
+            saved = true;
+        }
+        finally
+        {
+            if (!saved)
+            {
+                lock (_gate)
+                {
+                    _format = previous;
+                    _loadProblem = previousProblem;
+                    _recoveredUnreadable = previousRecovered;
+                }
+            }
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// Copies a saved color back to the clipboard in the remembered format.
+    /// Returns false when <paramref name="hex"/> is not in the list.
+    /// An older color is moved to the front after the write succeeds.
     /// </summary>
     public bool Copy(string hex)
     {
-        if (!ColorHex.TryNormalize(hex, out var normalized))
+        if (!ColorHex.TryParse(hex, out var color) || !ColorHex.TryNormalize(hex, out var normalized))
         {
             return false;
         }
@@ -154,7 +223,13 @@ public sealed class ColorPickerStore
             return false;
         }
 
-        _clipboard.WriteText(normalized);
+        ColorFormat format;
+        lock (_gate)
+        {
+            format = _format;
+        }
+
+        _clipboard.WriteText(ColorFormats.Format(color, format));
         if (index == 0)
         {
             return true;
@@ -201,13 +276,15 @@ public sealed class ColorPickerStore
     private void Save()
     {
         string[] snapshot;
+        ColorFormat format;
         lock (_gate)
         {
             snapshot = _colors.ToArray();
+            format = _format;
         }
 
         Directory.CreateDirectory(_directory);
-        WriteAtomically(Path.Combine(_directory, FileName), Serialize(snapshot));
+        WriteAtomically(Path.Combine(_directory, FileName), Serialize(snapshot, format));
     }
 
     private void ReadFromDisk()
@@ -218,6 +295,7 @@ public sealed class ColorPickerStore
             lock (_gate)
             {
                 _colors.Clear();
+                _format = ColorFormats.Default;
                 if (!_recoveredUnreadable)
                 {
                     _loadProblem = null;
@@ -242,7 +320,7 @@ public sealed class ColorPickerStore
             return;
         }
 
-        List<string> parsed;
+        ParsedStore parsed;
         try
         {
             parsed = Parse(json);
@@ -253,6 +331,7 @@ public sealed class ColorPickerStore
             lock (_gate)
             {
                 _colors.Clear();
+                _format = ColorFormats.Default;
                 _recoveredUnreadable = true;
                 _loadProblem = UnreadableMessage;
             }
@@ -263,13 +342,14 @@ public sealed class ColorPickerStore
         lock (_gate)
         {
             _colors.Clear();
-            _colors.AddRange(parsed);
+            _colors.AddRange(parsed.Colors);
+            _format = parsed.Format;
             _recoveredUnreadable = false;
             _loadProblem = null;
         }
     }
 
-    private static string Serialize(IReadOnlyList<string> colors)
+    private static string Serialize(IReadOnlyList<string> colors, ColorFormat format)
     {
         var array = new JsonArray();
         foreach (var color in colors)
@@ -280,12 +360,13 @@ public sealed class ColorPickerStore
         var root = new JsonObject
         {
             ["version"] = 1,
+            ["format"] = ColorFormats.Name(format),
             ["colors"] = array
         };
         return root.ToJsonString(WriteOptions);
     }
 
-    private static List<string> Parse(string json)
+    private static ParsedStore Parse(string json)
     {
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
@@ -294,9 +375,15 @@ public sealed class ColorPickerStore
             throw new JsonException("Recent colors must be a JSON object.");
         }
 
+        var format = ColorFormats.Default;
+        if (root.TryGetProperty("format", out var formatElement) && formatElement.ValueKind == JsonValueKind.String)
+        {
+            format = ColorFormats.ParseOrDefault(formatElement.GetString());
+        }
+
         if (!root.TryGetProperty("colors", out var colorsElement))
         {
-            return new List<string>();
+            return new ParsedStore(new List<string>(), format);
         }
 
         if (colorsElement.ValueKind != JsonValueKind.Array)
@@ -325,8 +412,10 @@ public sealed class ColorPickerStore
             }
         }
 
-        return colors;
+        return new ParsedStore(colors, format);
     }
+
+    private readonly record struct ParsedStore(List<string> Colors, ColorFormat Format);
 
     private static void Quarantine(string path)
     {
