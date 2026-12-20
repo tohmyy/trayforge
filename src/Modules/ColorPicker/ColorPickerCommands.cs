@@ -5,6 +5,7 @@ namespace Trayforge.Modules.ColorPicker;
 /// <see cref="IsAvailable"/> is true only while the module is enabled, and
 /// <see cref="Pick"/> does nothing while it is false.
 /// A cancelled pick leaves the clipboard and the recent list as they were.
+/// The copied text uses the last format the store remembered.
 /// </summary>
 public sealed class ColorPickerCommands
 {
@@ -35,8 +36,8 @@ public sealed class ColorPickerCommands
     internal void SetAvailable(bool available) => IsAvailable = available;
 
     /// <summary>
-    /// Samples one pixel, copies its hex color, and remembers it.
-    /// Returns the hex color, or null when the module is off, a pick is already open, or the user cancels.
+    /// Samples one pixel, copies it in the remembered format, and remembers the color as hex.
+    /// Returns the copied text, or null when the module is off, a pick is already open, or the user cancels.
     /// </summary>
     public string? Pick()
     {
@@ -48,15 +49,17 @@ public sealed class ColorPickerCommands
         _picking = true;
         try
         {
-            var hex = ColorPick.Sample(_eyedropper, _reader);
-            if (hex is null)
+            var sampled = ColorPick.Sample(_eyedropper, _reader);
+            if (sampled is not ScreenColor color)
             {
                 return null;
             }
 
-            _clipboard.WriteText(hex);
+            var hex = ColorHex.Format(color);
+            var text = ColorFormats.Format(color, _store.Format);
+            _clipboard.WriteText(text);
             _store.Remember(hex);
-            return hex;
+            return text;
         }
         finally
         {

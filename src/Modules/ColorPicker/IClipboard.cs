@@ -1,7 +1,7 @@
 namespace Trayforge.Modules.ColorPicker;
 
 /// <summary>
-/// Writes a hex color to the clipboard.
+/// Writes copied color text to the clipboard.
 /// </summary>
 public interface IClipboard
 {

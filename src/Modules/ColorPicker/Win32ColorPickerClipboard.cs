@@ -4,7 +4,7 @@ using System.Runtime.Versioning;
 namespace Trayforge.Modules.ColorPicker;
 
 /// <summary>
-/// Writes a hex color to the Windows clipboard as Unicode text.
+/// Writes copied color text to the Windows clipboard as Unicode text.
 /// </summary>
 public sealed partial class Win32ColorPickerClipboard : IClipboard
 {

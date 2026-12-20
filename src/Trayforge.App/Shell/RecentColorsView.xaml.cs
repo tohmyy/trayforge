@@ -8,12 +8,14 @@ namespace Trayforge.Shell;
 
 /// <summary>
 /// Shows the colors <see cref="ColorPickerStore"/> remembered.
-/// The store owns the file. This control only displays the list and copies a color again.
+/// The store owns the file. This control only displays the list, chooses the copy format,
+/// and copies a color again.
 /// </summary>
 public partial class RecentColorsView : UserControl
 {
     private readonly ColorPickerStore _store;
     private bool _listening;
+    private bool _suppressFormat;
 
     public RecentColorsView(ColorPickerStore store)
     {
@@ -58,6 +60,34 @@ public partial class RecentColorsView : UserControl
         Show();
     }
 
+    private void OnFormatChecked(object sender, RoutedEventArgs e)
+    {
+        if (_suppressFormat || sender is not RadioButton { Tag: string name })
+        {
+            return;
+        }
+
+        if (!ColorFormats.TryParse(name, out var format))
+        {
+            return;
+        }
+
+        try
+        {
+            _store.SetFormat(format);
+        }
+        catch (Exception ex) when (ex is IOException
+            or UnauthorizedAccessException
+            or ArgumentOutOfRangeException)
+        {
+            Show();
+            SetStatus("Couldn't remember that format. " + ex.Message, error: true);
+            return;
+        }
+
+        SetStatus("Copying colors as " + ColorFormats.Label(format) + ".", error: false);
+    }
+
     private void OnCopyClick(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: string hex })
@@ -83,15 +113,31 @@ public partial class RecentColorsView : UserControl
             return;
         }
 
-        SetStatus("Copied " + hex + " to the clipboard.", error: false);
+        var copied = ColorHex.TryParse(hex, out var color)
+            ? ColorFormats.Format(color, _store.Format)
+            : hex;
+        SetStatus("Copied " + copied + " to the clipboard.", error: false);
     }
 
     private void Show()
     {
         var problem = _store.LoadProblem;
         var colors = _store.Colors;
+        var format = _store.Format;
         var hasProblem = !string.IsNullOrEmpty(problem);
         var hasColors = colors.Count > 0;
+
+        _suppressFormat = true;
+        try
+        {
+            HexFormat.IsChecked = format == ColorFormat.Hex;
+            RgbFormat.IsChecked = format == ColorFormat.Rgb;
+            HslFormat.IsChecked = format == ColorFormat.Hsl;
+        }
+        finally
+        {
+            _suppressFormat = false;
+        }
 
         ProblemText.Text = problem ?? string.Empty;
         ProblemText.Visibility = hasProblem ? Visibility.Visible : Visibility.Collapsed;
@@ -100,7 +146,7 @@ public partial class RecentColorsView : UserControl
         var rows = new ColorRow[colors.Count];
         for (var index = 0; index < colors.Count; index++)
         {
-            rows[index] = new ColorRow(colors[index]);
+            rows[index] = new ColorRow(colors[index], format);
         }
 
         ColorList.ItemsSource = rows;
@@ -119,13 +165,18 @@ public partial class RecentColorsView : UserControl
 
     private sealed class ColorRow
     {
-        public ColorRow(string hex)
+        public ColorRow(string hex, ColorFormat format)
         {
             Hex = hex;
+            Display = ColorHex.TryParse(hex, out var color)
+                ? ColorFormats.Format(color, format)
+                : hex;
             Swatch = SwatchBrush(hex);
         }
 
         public string Hex { get; }
+
+        public string Display { get; }
 
         public SolidColorBrush Swatch { get; }
 

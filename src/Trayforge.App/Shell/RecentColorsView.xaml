@@ -2,12 +2,38 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <StackPanel>
+    <TextBlock Text="Copy format" FontWeight="SemiBold"/>
+    <TextBlock Margin="0,2,0,0"
+               FontSize="12"
+               TextWrapping="Wrap"
+               Foreground="{StaticResource MutedBrush}"
+               Text="Pick a color, and copy a recent color, in this format. The last format you choose is remembered."/>
+    <StackPanel Orientation="Horizontal" Margin="0,8,0,16">
+      <RadioButton x:Name="HexFormat"
+                   Content="Hex"
+                   GroupName="CopyFormat"
+                   Margin="0,0,16,0"
+                   Tag="hex"
+                   Checked="OnFormatChecked"/>
+      <RadioButton x:Name="RgbFormat"
+                   Content="RGB"
+                   GroupName="CopyFormat"
+                   Margin="0,0,16,0"
+                   Tag="rgb"
+                   Checked="OnFormatChecked"/>
+      <RadioButton x:Name="HslFormat"
+                   Content="HSL"
+                   GroupName="CopyFormat"
+                   Tag="hsl"
+                   Checked="OnFormatChecked"/>
+    </StackPanel>
+
     <TextBlock Text="Recent colors" FontWeight="SemiBold"/>
     <TextBlock Margin="0,2,0,0"
                FontSize="12"
                TextWrapping="Wrap"
                Foreground="{StaticResource MutedBrush}"
-               Text="The last few colors this module copied. Choose one to copy its hex value again. Saved in this module's folder."/>
+               Text="The last few colors this module copied. Choose one to copy it again in the format above. Saved in this module's folder."/>
 
     <TextBlock x:Name="EmptyText"
                Margin="0,8,0,0"
@@ -38,7 +64,7 @@
                       BorderBrush="{StaticResource LineBrush}"
                       BorderThickness="1"
                       Background="{Binding Swatch}"/>
-              <TextBlock Text="{Binding Hex}"
+              <TextBlock Text="{Binding Display}"
                          VerticalAlignment="Center"
                          FontFamily="Consolas"/>
             </DockPanel>

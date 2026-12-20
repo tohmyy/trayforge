@@ -78,14 +78,14 @@ public class ColorPickerTests
     }
 
     [Fact]
-    public void A_pick_reads_the_chosen_pixel_and_formats_hex()
+    public void A_pick_reads_the_chosen_pixel()
     {
         var eyedropper = new FakeEyedropper { X = 12, Y = 34 };
         var reader = new FakePixelReader { Color = new ScreenColor(196, 85, 26) };
 
-        var hex = ColorPick.Sample(eyedropper, reader);
+        var color = ColorPick.Sample(eyedropper, reader);
 
-        Assert.Equal("#C4551A", hex);
+        Assert.Equal(new ScreenColor(196, 85, 26), color);
         Assert.Equal(12, reader.LastX);
         Assert.Equal(34, reader.LastY);
         Assert.Equal(1, reader.ReadCount);
@@ -219,6 +219,123 @@ public class ColorPickerTests
         Assert.True(fixture.Store.Copy("#000000"));
         Assert.Equal("#000000", fixture.Clipboard.Writes[^1]);
         Assert.Equal(new[] { "#000000", "#FFFFFF" }, fixture.Store.Colors);
+    }
+
+    [Fact]
+    public void A_new_store_copies_hex_until_another_format_is_chosen()
+    {
+        using var temp = new TempDirectory();
+        var store = ColorPickerStore.Load(temp.Path, new FakeClipboard());
+
+        Assert.Equal(ColorFormat.Hex, store.Format);
+        Assert.False(File.Exists(Path.Combine(temp.Path, ColorPickerStore.FileName)));
+    }
+
+    [Fact]
+    public void SetFormat_is_remembered_across_reload_and_does_not_rewrite_the_same_choice()
+    {
+        using var temp = new TempDirectory();
+        var store = ColorPickerStore.Load(temp.Path, new FakeClipboard());
+        store.Remember("#C4551A");
+
+        store.SetFormat(ColorFormat.Rgb);
+        Assert.Equal(ColorFormat.Rgb, store.Format);
+
+        var path = Path.Combine(temp.Path, ColorPickerStore.FileName);
+        var written = File.ReadAllText(path);
+        store.SetFormat(ColorFormat.Rgb);
+        Assert.Equal(written, File.ReadAllText(path));
+
+        var loaded = ColorPickerStore.Load(temp.Path, new FakeClipboard());
+        Assert.Equal(ColorFormat.Rgb, loaded.Format);
+        Assert.Equal(new[] { "#C4551A" }, loaded.Colors);
+
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        Assert.Equal("rgb", document.RootElement.GetProperty("format").GetString());
+        Assert.Equal("#C4551A", document.RootElement.GetProperty("colors")[0].GetString());
+    }
+
+    [Fact]
+    public void Remember_keeps_the_last_format_and_an_older_file_without_a_format_uses_hex()
+    {
+        using var temp = new TempDirectory();
+        var path = Path.Combine(temp.Path, ColorPickerStore.FileName);
+        File.WriteAllText(path, """{"version":1,"colors":["#112233"]}""");
+
+        var store = ColorPickerStore.Load(temp.Path, new FakeClipboard());
+        Assert.Equal(ColorFormat.Hex, store.Format);
+        Assert.Equal(new[] { "#112233" }, store.Colors);
+
+        store.SetFormat(ColorFormat.Hsl);
+        store.Remember("#AABBCC");
+
+        var loaded = ColorPickerStore.Load(temp.Path, new FakeClipboard());
+        Assert.Equal(ColorFormat.Hsl, loaded.Format);
+        Assert.Equal(new[] { "#AABBCC", "#112233" }, loaded.Colors);
+    }
+
+    [Fact]
+    public void An_unknown_saved_format_falls_back_to_hex()
+    {
+        using var temp = new TempDirectory();
+        var path = Path.Combine(temp.Path, ColorPickerStore.FileName);
+        File.WriteAllText(path, """{"version":1,"format":"cmyk","colors":["#808080"]}""");
+
+        var store = ColorPickerStore.Load(temp.Path, new FakeClipboard());
+        Assert.Equal(ColorFormat.Hex, store.Format);
+        Assert.Equal(new[] { "#808080" }, store.Colors);
+    }
+
+    [Fact]
+    public void Copy_writes_the_remembered_format()
+    {
+        using var temp = new TempDirectory();
+        var clipboard = new FakeClipboard();
+        var store = ColorPickerStore.Load(temp.Path, clipboard);
+        store.Remember("#000000");
+        store.Remember("#FFFFFF");
+        store.Remember("#808080");
+        store.SetFormat(ColorFormat.Rgb);
+
+        Assert.True(store.Copy("#000000"));
+        Assert.Equal("rgb(0, 0, 0)", clipboard.Writes[^1]);
+        Assert.Equal(new[] { "#000000", "#808080", "#FFFFFF" }, store.Colors);
+
+        store.SetFormat(ColorFormat.Hsl);
+        Assert.True(store.Copy("#FFFFFF"));
+        Assert.Equal("hsl(0, 0%, 100%)", clipboard.Writes[^1]);
+        Assert.True(store.Copy("#808080"));
+        Assert.Equal("hsl(0, 0%, 50%)", clipboard.Writes[^1]);
+        Assert.Equal(new[] { "#808080", "#FFFFFF", "#000000" }, store.Colors);
+    }
+
+    [Fact]
+    public void Pick_copies_the_remembered_format_and_still_stores_hex()
+    {
+        using var fixture = new Fixture();
+        fixture.Enable();
+        fixture.Store.SetFormat(ColorFormat.Rgb);
+        fixture.Reader.Color = new ScreenColor(196, 85, 26);
+
+        Assert.Equal("rgb(196, 85, 26)", fixture.Commands.Pick());
+        Assert.Equal(new[] { "rgb(196, 85, 26)" }, fixture.Clipboard.Writes);
+        Assert.Equal(new[] { "#C4551A" }, fixture.Store.Colors);
+
+        fixture.Store.SetFormat(ColorFormat.Hsl);
+        fixture.Reader.Color = new ScreenColor(128, 128, 128);
+        Assert.Equal("hsl(0, 0%, 50%)", fixture.Commands.Pick());
+        Assert.Equal("hsl(0, 0%, 50%)", fixture.Clipboard.Writes[^1]);
+        Assert.Equal(new[] { "#808080", "#C4551A" }, fixture.Store.Colors);
+    }
+
+    [Fact]
+    public void SetFormat_rejects_a_value_that_is_not_hex_rgb_or_hsl()
+    {
+        using var temp = new TempDirectory();
+        var store = ColorPickerStore.Load(temp.Path, new FakeClipboard());
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => store.SetFormat((ColorFormat)9));
+        Assert.Equal(ColorFormat.Hex, store.Format);
     }
 
     private sealed class Fixture : IDisposable
