@@ -10,6 +10,7 @@ using Trayforge.Modules.ClipboardHistory;
 using Trayforge.Modules.ColorPicker;
 using Trayforge.Modules.KeepAwake;
 using Trayforge.Modules.PastePlainText;
+using Trayforge.Modules.Screenshot;
 using Trayforge.Modules.TextSnippets;
 using Trayforge.Modules.UrlCleaner;
 using Trayforge.Shell;
@@ -36,6 +37,7 @@ public partial class App : Application
     private UrlCleanerPreviewStore? _urlPreview;
     private ColorPickerStore? _recentColors;
     private ColorPickerCommands? _colorCommands;
+    private ScreenshotCommands? _screenshotCommands;
     private bool _exiting;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -156,6 +158,15 @@ public partial class App : Application
             recentColors);
         _colorCommands = colorCommands;
         registry.Register(new ColorPickerModuleFactory(colorCommands, recentColors));
+        var screenshotCommands = new ScreenshotCommands(
+            new ScreenshotCapture(
+                new Win32ScreenBounds(),
+                new Win32ScreenCapture(),
+                new ScreenshotRegionPicker(),
+                new PngBitmapWriter(),
+                ScreenshotPaths.OutputDirectory()));
+        _screenshotCommands = screenshotCommands;
+        registry.Register(new ScreenshotModuleFactory(screenshotCommands));
 
         _activity = new ActivityLog(inner: new TraceModuleLog());
         _host = new ModuleHost(registry, settings, _activity, TrayforgePaths.ModuleStorageRoot());
@@ -210,6 +221,12 @@ public partial class App : Application
             commands.Add(new TrayCommand("Pick a color", PickColor));
         }
 
+        if (_screenshotCommands is { IsAvailable: true })
+        {
+            commands.Add(new TrayCommand("Capture full screen", CaptureFullScreen));
+            commands.Add(new TrayCommand("Capture region", CaptureRegion));
+        }
+
         return commands.ToArray();
     }
 
@@ -247,12 +264,53 @@ public partial class App : Application
         }
     }
 
+    private void CaptureFullScreen()
+    {
+        if (_screenshotCommands is not { IsAvailable: true })
+        {
+            return;
+        }
+
+        try
+        {
+            _screenshotCommands.CaptureFullScreen();
+        }
+        catch (Exception ex) when (IsScreenshotFailure(ex))
+        {
+            MessageBox.Show(ex.Message, "Trayforge", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void CaptureRegion()
+    {
+        if (_screenshotCommands is not { IsAvailable: true })
+        {
+            return;
+        }
+
+        try
+        {
+            _screenshotCommands.CaptureRegion();
+        }
+        catch (Exception ex) when (IsScreenshotFailure(ex))
+        {
+            MessageBox.Show(ex.Message, "Trayforge", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private static bool IsPasteFailure(Exception exception)
         => exception is ArgumentException
             or InvalidOperationException
             or PlatformNotSupportedException;
 
     private static bool IsPickFailure(Exception exception)
+        => exception is ArgumentException
+            or InvalidOperationException
+            or IOException
+            or PlatformNotSupportedException
+            or UnauthorizedAccessException;
+
+    private static bool IsScreenshotFailure(Exception exception)
         => exception is ArgumentException
             or InvalidOperationException
             or IOException

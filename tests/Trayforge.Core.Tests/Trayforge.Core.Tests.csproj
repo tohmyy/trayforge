@@ -25,5 +25,6 @@
     <ProjectReference Include="..\..\src\Modules\TextSnippets\Trayforge.Modules.TextSnippets.csproj" />
     <ProjectReference Include="..\..\src\Modules\UrlCleaner\Trayforge.Modules.UrlCleaner.csproj" />
     <ProjectReference Include="..\..\src\Modules\ColorPicker\Trayforge.Modules.ColorPicker.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Screenshot\Trayforge.Modules.Screenshot.csproj" />
   </ItemGroup>
 </Project>
