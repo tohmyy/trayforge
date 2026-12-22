@@ -79,11 +79,14 @@ public class ScreenshotTests
         var captureDevice = new FakeScreenCapture();
         var bounds = new FakeScreenBounds { VirtualScreen = new ScreenRect(-1920, 0, 3840, 1080) };
         var stamp = new DateTime(2026, 12, 21, 9, 20, 15);
+        var annotator = new FakeAnnotator();
         var capture = new ScreenshotCapture(
             bounds,
             captureDevice,
             new FakeRegionPicker(),
             writer,
+            annotator,
+            new FakeImageClipboard(),
             temp.Path,
             () => stamp);
 
@@ -96,6 +99,8 @@ public class ScreenshotTests
         Assert.Equal(path, written.Path);
         Assert.Equal(2, written.Bitmap.Width);
         Assert.Equal(2, written.Bitmap.Height);
+        Assert.Equal(1, annotator.OpenCount);
+        Assert.Equal(path, annotator.LastSession?.Path);
     }
 
     [Fact]
@@ -105,13 +110,15 @@ public class ScreenshotTests
         var writer = new FakeBitmapWriter();
         var captureDevice = new FakeScreenCapture();
         var picker = new FakeRegionPicker { Cancel = true };
-        var capture = CreateCapture(temp.Path, picker, captureDevice, writer);
+        var annotator = new FakeAnnotator();
+        var capture = CreateCapture(temp.Path, picker, captureDevice, writer, annotator);
 
         Assert.Null(capture.CaptureRegion());
         Assert.Equal(1, picker.PickCount);
         Assert.Equal(0, captureDevice.CaptureCount);
         Assert.Empty(writer.Writes);
         Assert.Empty(Directory.GetFiles(temp.Path));
+        Assert.Equal(0, annotator.OpenCount);
     }
 
     [Fact]
@@ -121,12 +128,14 @@ public class ScreenshotTests
         var writer = new FakeBitmapWriter();
         var captureDevice = new FakeScreenCapture();
         var picker = new FakeRegionPicker { Region = new ScreenRect(4, 5, 0, 12) };
-        var capture = CreateCapture(temp.Path, picker, captureDevice, writer);
+        var annotator = new FakeAnnotator();
+        var capture = CreateCapture(temp.Path, picker, captureDevice, writer, annotator);
 
         Assert.Null(capture.CaptureRegion());
         Assert.Equal(0, captureDevice.CaptureCount);
         Assert.Empty(writer.Writes);
         Assert.Empty(Directory.GetFiles(temp.Path));
+        Assert.Equal(0, annotator.OpenCount);
     }
 
     [Fact]
@@ -137,11 +146,14 @@ public class ScreenshotTests
         var captureDevice = new FakeScreenCapture();
         var picker = new FakeRegionPicker { Region = new ScreenRect(12, 34, 56, 78) };
         var stamp = new DateTime(2026, 12, 21, 9, 20, 15);
+        var annotator = new FakeAnnotator();
         var capture = new ScreenshotCapture(
             new FakeScreenBounds(),
             captureDevice,
             picker,
             writer,
+            annotator,
+            new FakeImageClipboard(),
             temp.Path,
             () => stamp);
 
@@ -150,6 +162,7 @@ public class ScreenshotTests
         Assert.Equal(Path.Combine(temp.Path, "Screenshot 2026-12-21 092015.png"), path);
         Assert.Equal(new ScreenRect(12, 34, 56, 78), captureDevice.LastRegion);
         Assert.Equal(path, Assert.Single(writer.Writes).Path);
+        Assert.Equal(1, annotator.OpenCount);
     }
 
     [Fact]
@@ -164,6 +177,8 @@ public class ScreenshotTests
             new FakeScreenCapture(),
             new FakeRegionPicker(),
             writer,
+            new FakeAnnotator(),
+            new FakeImageClipboard(),
             temp.Path,
             () => stamp);
 
@@ -184,6 +199,7 @@ public class ScreenshotTests
         Assert.Empty(fixture.Writer.Writes);
         Assert.Equal(0, fixture.CaptureDevice.CaptureCount);
         Assert.Equal(0, fixture.Picker.PickCount);
+        Assert.Equal(0, fixture.Annotator.OpenCount);
 
         fixture.Enable();
 
@@ -194,10 +210,12 @@ public class ScreenshotTests
         var fullPath = fixture.Commands.CaptureFullScreen();
         Assert.Equal(Path.Combine(fixture.Temp.Path, "Screenshot 2026-12-21 092015.png"), fullPath);
         Assert.Equal(fixture.Bounds.VirtualScreen, fixture.CaptureDevice.LastRegion);
+        Assert.Equal(1, fixture.Annotator.OpenCount);
 
         fixture.Picker.Cancel = true;
         Assert.Null(fixture.Commands.CaptureRegion());
         Assert.Single(fixture.Writer.Writes);
+        Assert.Equal(1, fixture.Annotator.OpenCount);
 
         fixture.Picker.Cancel = false;
         fixture.Picker.Region = new ScreenRect(1, 2, 3, 4);
@@ -205,6 +223,7 @@ public class ScreenshotTests
         var regionPath = fixture.Commands.CaptureRegion();
         Assert.Equal(Path.Combine(fixture.Temp.Path, "Screenshot 2026-12-21 092016.png"), regionPath);
         Assert.Equal(new ScreenRect(1, 2, 3, 4), fixture.CaptureDevice.LastRegion);
+        Assert.Equal(2, fixture.Annotator.OpenCount);
 
         fixture.Module.Disable();
 
@@ -212,6 +231,7 @@ public class ScreenshotTests
         Assert.Null(fixture.Commands.CaptureFullScreen());
         Assert.Null(fixture.Commands.CaptureRegion());
         Assert.Equal(2, fixture.Writer.Writes.Count);
+        Assert.Equal(2, fixture.Annotator.OpenCount);
     }
 
     [Fact]
@@ -244,12 +264,15 @@ public class ScreenshotTests
         string directory,
         FakeRegionPicker picker,
         FakeScreenCapture capture,
-        FakeBitmapWriter writer)
+        FakeBitmapWriter writer,
+        FakeAnnotator? annotator = null)
         => new(
             new FakeScreenBounds(),
             capture,
             picker,
             writer,
+            annotator ?? new FakeAnnotator(),
+            new FakeImageClipboard(),
             directory,
             () => new DateTime(2026, 12, 21, 9, 20, 15));
 
@@ -267,8 +290,17 @@ public class ScreenshotTests
             CaptureDevice = new FakeScreenCapture();
             Picker = new FakeRegionPicker { Region = new ScreenRect(8, 9, 10, 11) };
             Writer = new FakeBitmapWriter();
+            Annotator = new FakeAnnotator();
             Clock = new FakeClock { Now = new DateTime(2026, 12, 21, 9, 20, 15) };
-            Capture = new ScreenshotCapture(Bounds, CaptureDevice, Picker, Writer, Temp.Path, () => Clock.Now);
+            Capture = new ScreenshotCapture(
+                Bounds,
+                CaptureDevice,
+                Picker,
+                Writer,
+                Annotator,
+                new FakeImageClipboard(),
+                Temp.Path,
+                () => Clock.Now);
             Commands = new ScreenshotCommands(Capture);
             Log = new ListModuleLog();
             (_settings, _) = SettingsFactory.Create();
@@ -284,6 +316,8 @@ public class ScreenshotTests
         public FakeRegionPicker Picker { get; }
 
         public FakeBitmapWriter Writer { get; }
+
+        public FakeAnnotator Annotator { get; }
 
         public FakeClock Clock { get; }
 
@@ -356,6 +390,34 @@ public class ScreenshotTests
             ArgumentNullException.ThrowIfNull(path);
             ArgumentNullException.ThrowIfNull(bitmap);
             Writes.Add((path, bitmap));
+        }
+    }
+
+    private sealed class FakeAnnotator : IAnnotator
+    {
+        public int OpenCount { get; private set; }
+
+        public AnnotationSession? LastSession { get; private set; }
+
+        public Action<AnnotationSession>? OnOpen { get; set; }
+
+        public void Open(AnnotationSession session)
+        {
+            ArgumentNullException.ThrowIfNull(session);
+            OpenCount++;
+            LastSession = session;
+            OnOpen?.Invoke(session);
+        }
+    }
+
+    private sealed class FakeImageClipboard : IImageClipboard
+    {
+        public List<CapturedBitmap> Writes { get; } = new();
+
+        public void WriteBitmap(CapturedBitmap bitmap)
+        {
+            ArgumentNullException.ThrowIfNull(bitmap);
+            Writes.Add(bitmap);
         }
     }
 }
