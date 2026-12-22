@@ -164,6 +164,8 @@ public partial class App : Application
                 new Win32ScreenCapture(),
                 new ScreenshotRegionPicker(),
                 new PngBitmapWriter(),
+                new ScreenshotAnnotator(),
+                new Win32ImageClipboard(),
                 ScreenshotPaths.OutputDirectory()));
         _screenshotCommands = screenshotCommands;
         registry.Register(new ScreenshotModuleFactory(screenshotCommands));

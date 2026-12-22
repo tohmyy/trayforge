@@ -3,7 +3,7 @@
     <TargetFramework>net8.0</TargetFramework>
     <RootNamespace>Trayforge.Modules.Screenshot</RootNamespace>
     <AssemblyName>Trayforge.Modules.Screenshot</AssemblyName>
-    <Description>Screenshot module for Trayforge. Captures the virtual screen or a dragged region to a PNG.</Description>
+    <Description>Screenshot module for Trayforge. Captures the virtual screen or a dragged region to a PNG, then annotates it.</Description>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 

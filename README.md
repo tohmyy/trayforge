@@ -16,7 +16,7 @@ The idea of a single icon that hosts optional modules was inspired by modular me
 | Text snippets | Included. Off until you enable it. |
 | URL cleaner | Included. Off until you enable it. |
 | Color picker | Included. Off until you enable it. |
-| Screenshot | Capture included. Off until you enable it. Annotate is planned. |
+| Screenshot | Included. Off until you enable it. |
 | File shelf | Planned |
 | Quick toggles | Planned |
 | Per-app volume | Planned |
@@ -45,7 +45,7 @@ The shell is a .NET 8 WPF application. WPF provides the settings window, and the
 - **Trayforge.Modules.TextSnippets** keeps named bits of text on this machine. Add, edit, delete, and copy them in the settings window. Copy puts that snippet's text on the clipboard. The list is stored as JSON in the module folder, and it stays there when the module is off. While the module is on, an expansion prefix (blank, so off, until you set one) replaces a typed token such as `;addr` with that snippet.
 - **Trayforge.Modules.UrlCleaner** watches the clipboard while it is on. A copied http or https link is put back without the tracking parameters `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`, `gclid`, and `fbclid`. Settings can name extra parameters to strip, and parameters to always keep. A kept parameter stays even when it is in that built-in list. The rest of the link, including the part after `#`, stays. Other clipboard text is left as it is. The settings window shows the last link this module cleaned.
 - **Trayforge.Modules.ColorPicker** adds Pick a color to the tray menu while the module is on. Click a pixel to copy its color, or press Esc to cancel. Settings chooses hex, RGB, or HSL, and remembers the last format used. The last few colors are stored in the module folder, and Settings can copy one of them again.
-- **Trayforge.Modules.Screenshot** adds Capture full screen and Capture region to the tray menu while the module is on. Full screen copies the virtual screen. Region asks you to drag a rectangle, or press Esc to cancel. Each capture is saved as a PNG under `Pictures\Trayforge`.
+- **Trayforge.Modules.Screenshot** adds Capture full screen and Capture region to the tray menu while the module is on. Full screen copies the virtual screen. Region asks you to drag a rectangle, or press Esc to cancel. Each capture is saved as a PNG under `Pictures\Trayforge`, then an annotation window opens with pen, arrow, rectangle, and text tools. Save writes the annotated image over that file. Copy puts the annotated image on the clipboard. Until you save, the file on disk is still the unannotated capture.
 
 Built-in modules are compiled into the application. "Not loaded" means Trayforge does not create the module object and does not start its work. Loading optional assemblies only when their module is enabled is a later roadmap item.
 

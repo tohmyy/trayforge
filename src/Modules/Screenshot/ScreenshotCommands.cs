@@ -4,7 +4,7 @@ namespace Trayforge.Modules.Screenshot;
 /// The tray commands for screenshot capture.
 /// <see cref="IsAvailable"/> is true only while the module is enabled, and
 /// both commands do nothing while it is false.
-/// A cancelled region writes nothing.
+/// A cancelled region writes nothing. A successful capture opens the annotator.
 /// </summary>
 public sealed class ScreenshotCommands
 {
