@@ -8,6 +8,7 @@ using Trayforge.Core.Settings;
 using Trayforge.Core.Shell;
 using Trayforge.Modules.ClipboardHistory;
 using Trayforge.Modules.ColorPicker;
+using Trayforge.Modules.FileShelf;
 using Trayforge.Modules.KeepAwake;
 using Trayforge.Modules.PastePlainText;
 using Trayforge.Modules.Screenshot;
@@ -32,6 +33,7 @@ public partial class App : Application
     private WindowsStartup? _startup;
     private SettingsWindow? _settingsWindow;
     private ClipboardHistoryView? _clipboardHistory;
+    private FileShelfView? _fileShelf;
     private PastePlainTextCommands? _pasteCommands;
     private TextSnippetStore? _snippets;
     private UrlCleanerPreviewStore? _urlPreview;
@@ -169,6 +171,11 @@ public partial class App : Application
                 ScreenshotPaths.OutputDirectory()));
         _screenshotCommands = screenshotCommands;
         registry.Register(new ScreenshotModuleFactory(screenshotCommands));
+        var fileShelf = FileShelfStore.Load(
+            Path.Combine(TrayforgePaths.ModuleStorageRoot(), FileShelfModule.ModuleId));
+        var fileShelfView = new FileShelfView();
+        _fileShelf = fileShelfView;
+        registry.Register(new FileShelfModuleFactory(fileShelf, fileShelfView));
 
         _activity = new ActivityLog(inner: new TraceModuleLog());
         _host = new ModuleHost(registry, settings, _activity, TrayforgePaths.ModuleStorageRoot());
@@ -211,6 +218,11 @@ public partial class App : Application
         if (_clipboardHistory is { CanOpen: true })
         {
             commands.Add(new TrayCommand("Show clipboard history", _clipboardHistory.Open));
+        }
+
+        if (_fileShelf is { CanOpen: true })
+        {
+            commands.Add(new TrayCommand("Show file shelf", _fileShelf.Open));
         }
 
         if (_pasteCommands is { IsAvailable: true })

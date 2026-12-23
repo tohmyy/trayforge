@@ -26,5 +26,6 @@
     <ProjectReference Include="..\..\src\Modules\UrlCleaner\Trayforge.Modules.UrlCleaner.csproj" />
     <ProjectReference Include="..\..\src\Modules\ColorPicker\Trayforge.Modules.ColorPicker.csproj" />
     <ProjectReference Include="..\..\src\Modules\Screenshot\Trayforge.Modules.Screenshot.csproj" />
+    <ProjectReference Include="..\..\src\Modules\FileShelf\Trayforge.Modules.FileShelf.csproj" />
   </ItemGroup>
 </Project>
