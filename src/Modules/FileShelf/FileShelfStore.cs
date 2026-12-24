@@ -8,8 +8,9 @@ namespace Trayforge.Modules.FileShelf;
 /// <summary>
 /// File and folder paths stored as JSON in the module directory.
 /// The list order is the order they were added, until <see cref="Move"/> changes it.
-/// A path is kept even when the file is gone. A missing file is an empty list.
-/// A file that is not JSON is moved aside and the list is left empty.
+/// A path is kept even when the file is gone, until the user removes it or runs missing-file cleanup.
+/// A missing file is an empty list. A file that is not JSON is moved aside and the list is left empty.
+/// An older shelf file without a pinned flag loads those entries as unpinned.
 /// </summary>
 public sealed class FileShelfStore
 {
@@ -77,7 +78,7 @@ public sealed class FileShelfStore
     /// <summary>
     /// Reads the shelf file again. A missing file becomes an empty list.
     /// A corrupt file is kept aside and the list is left empty. This does not throw for those cases.
-    /// Paths whose files are gone stay in the list.
+    /// Paths whose files are gone stay in the list. Pin state is restored when the file has it.
     /// </summary>
     public void Reload()
     {
@@ -102,7 +103,7 @@ public sealed class FileShelfStore
                 return existing;
             }
 
-            entry = new FileShelfEntry(Guid.NewGuid(), normalized);
+            entry = new FileShelfEntry(Guid.NewGuid(), normalized, Pinned: false);
             _entries.Add(entry);
         }
 
@@ -184,6 +185,102 @@ public sealed class FileShelfStore
             var index = IndexOf(id);
             return index < 0 ? null : _entries[index];
         }
+    }
+
+    /// <summary>
+    /// Sets whether the entry is pinned and writes the file.
+    /// Returns false when <paramref name="id"/> is unknown.
+    /// Pinning an entry that is already in that state leaves the file as it is.
+    /// </summary>
+    public bool SetPinned(Guid id, bool pinned)
+    {
+        FileShelfEntry[]? previous = null;
+        lock (_gate)
+        {
+            var index = IndexOf(id);
+            if (index < 0)
+            {
+                return false;
+            }
+
+            if (_entries[index].Pinned == pinned)
+            {
+                return true;
+            }
+
+            previous = _entries.ToArray();
+            _entries[index] = _entries[index] with { Pinned = pinned };
+        }
+
+        var saved = false;
+        try
+        {
+            Save();
+            saved = true;
+        }
+        finally
+        {
+            if (!saved)
+            {
+                Restore(previous);
+            }
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    /// <summary>
+    /// Removes the entry and writes the file. A pinned entry is removed the same way.
+    /// Returns false when <paramref name="id"/> is unknown.
+    /// </summary>
+    public bool Remove(Guid id)
+    {
+        var ids = new HashSet<Guid> { id };
+        return RemoveMany(ids) > 0;
+    }
+
+    /// <summary>
+    /// Removes the given ids and writes the file once.
+    /// Unknown ids are skipped. Returns how many entries were removed.
+    /// </summary>
+    public int RemoveMany(IReadOnlyCollection<Guid> ids)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        if (ids.Count == 0)
+        {
+            return 0;
+        }
+
+        var wanted = ids as HashSet<Guid> ?? new HashSet<Guid>(ids);
+        FileShelfEntry[]? previous = null;
+        var removed = 0;
+        lock (_gate)
+        {
+            previous = _entries.ToArray();
+            removed = _entries.RemoveAll(entry => wanted.Contains(entry.Id));
+            if (removed == 0)
+            {
+                return 0;
+            }
+        }
+
+        var saved = false;
+        try
+        {
+            Save();
+            saved = true;
+        }
+        finally
+        {
+            if (!saved)
+            {
+                Restore(previous);
+            }
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return removed;
     }
 
     private void Save()
@@ -322,7 +419,8 @@ public sealed class FileShelfStore
             array.Add(new JsonObject
             {
                 ["id"] = entry.Id.ToString("D"),
-                ["path"] = entry.Path
+                ["path"] = entry.Path,
+                ["pinned"] = entry.Pinned
             });
         }
 
@@ -394,7 +492,10 @@ public sealed class FileShelfStore
             id = parsed;
         }
 
-        return new FileShelfEntry(id, path);
+        var pinned = item.TryGetProperty("pinned", out var pinnedElement)
+            && pinnedElement.ValueKind == JsonValueKind.True;
+
+        return new FileShelfEntry(id, path, pinned);
     }
 
     private static void Quarantine(string path)

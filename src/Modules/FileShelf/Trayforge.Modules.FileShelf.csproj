@@ -3,7 +3,7 @@
     <TargetFramework>net8.0</TargetFramework>
     <RootNamespace>Trayforge.Modules.FileShelf</RootNamespace>
     <AssemblyName>Trayforge.Modules.FileShelf</AssemblyName>
-    <Description>File shelf module for Trayforge. Remembers dropped file paths as JSON in the module folder.</Description>
+    <Description>File shelf module for Trayforge. Remembers dropped file paths as JSON in the module folder, with pin, remove, and missing-file cleanup.</Description>
   </PropertyGroup>
 
   <ItemGroup>

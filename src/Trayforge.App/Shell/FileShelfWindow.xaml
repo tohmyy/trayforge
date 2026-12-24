@@ -32,6 +32,14 @@
         </Trigger>
       </Style.Triggers>
     </Style>
+    <Style x:Key="ShelfActionButtonStyle" TargetType="Button">
+      <Setter Property="Padding" Value="10,4"/>
+      <Setter Property="Margin" Value="6,0,0,0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
   </Window.Resources>
 
   <DockPanel>
@@ -41,7 +49,14 @@
       <TextBlock Margin="0,4,0,0"
                  TextWrapping="Wrap"
                  Foreground="{StaticResource MutedBrush}"
-                 Text="Drop files or folders here. Drag an entry out to use it again, or drag it onto another row to reorder."/>
+                 Text="Drop files or folders here. Drag an entry out to use it again, or drag it onto another row to reorder. Pin keeps an entry when you drop missing files."/>
+      <Button x:Name="DropMissingButton"
+              Content="Drop missing files"
+              Margin="0,10,0,0"
+              Padding="12,6"
+              HorizontalAlignment="Left"
+              Cursor="Hand"
+              Click="OnDropMissingClick"/>
     </StackPanel>
     <TextBlock x:Name="StatusText"
                DockPanel.Dock="Bottom"
@@ -70,29 +85,60 @@
                       Drop="OnDrop"
                       MouseLeftButtonDown="OnEntryMouseDown"
                       MouseMove="OnEntryMouseMove">
-                <StackPanel>
-                  <TextBlock Text="{Binding Name}" TextWrapping="Wrap"/>
-                  <TextBlock Text="{Binding Path}"
-                             Margin="0,2,0,0"
-                             FontSize="12"
-                             TextWrapping="Wrap"
-                             Foreground="{StaticResource MutedBrush}"/>
-                  <TextBlock Text="{Binding Status}"
-                             Margin="0,2,0,0"
-                             FontSize="12"
-                             Foreground="{StaticResource DangerBrush}">
-                    <TextBlock.Style>
-                      <Style TargetType="TextBlock">
-                        <Setter Property="Visibility" Value="Collapsed"/>
-                        <Style.Triggers>
-                          <DataTrigger Binding="{Binding Missing}" Value="True">
-                            <Setter Property="Visibility" Value="Visible"/>
-                          </DataTrigger>
-                        </Style.Triggers>
-                      </Style>
-                    </TextBlock.Style>
-                  </TextBlock>
-                </StackPanel>
+                <DockPanel LastChildFill="True">
+                  <StackPanel DockPanel.Dock="Right"
+                              Orientation="Horizontal"
+                              VerticalAlignment="Center">
+                    <Button Content="{Binding PinLabel}"
+                            Style="{StaticResource ShelfActionButtonStyle}"
+                            Tag="{Binding Id}"
+                            Click="OnPinClick"
+                            PreviewMouseLeftButtonDown="OnRowActionMouseDown"/>
+                    <Button Content="Remove"
+                            Style="{StaticResource ShelfActionButtonStyle}"
+                            Tag="{Binding Id}"
+                            Click="OnRemoveClick"
+                            PreviewMouseLeftButtonDown="OnRowActionMouseDown"/>
+                  </StackPanel>
+                  <StackPanel>
+                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Path}"
+                               Margin="0,2,0,0"
+                               FontSize="12"
+                               TextWrapping="Wrap"
+                               Foreground="{StaticResource MutedBrush}"/>
+                    <TextBlock Text="{Binding Status}"
+                               Margin="0,2,0,0"
+                               FontSize="12"
+                               Foreground="{StaticResource DangerBrush}">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Visibility" Value="Collapsed"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Missing}" Value="True">
+                              <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock Text="Pinned"
+                               Margin="0,2,0,0"
+                               FontSize="12"
+                               Foreground="{StaticResource AccentBrush}">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Visibility" Value="Collapsed"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Pinned}" Value="True">
+                              <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                  </StackPanel>
+                </DockPanel>
               </Border>
             </DataTemplate>
           </ItemsControl.ItemTemplate>

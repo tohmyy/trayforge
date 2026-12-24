@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using Trayforge.Modules.FileShelf;
@@ -9,18 +10,29 @@ namespace Trayforge.Shell;
 public partial class FileShelfWindow : Window
 {
     private const string EntryIdFormat = "Trayforge.FileShelf.EntryId";
-    private const string DefaultStatus = "Drop files here. Drag an entry out, or drag it onto another row to reorder.";
+    private const string DefaultStatus = "Drop files here. Drag an entry out, pin or remove it, or drop missing files.";
     private const string MissingStatus = "Missing";
 
     private readonly FileShelfStore _shelf;
+    private readonly IFileShelfPaths _paths;
+    private readonly FileShelfMaintenance _maintenance;
     private Point _dragStart;
     private Guid? _pressedId;
+    private string? _pendingStatus;
     private bool _closed;
 
     public FileShelfWindow(FileShelfStore shelf)
+        : this(shelf, new FileSystemFileShelfPaths())
+    {
+    }
+
+    public FileShelfWindow(FileShelfStore shelf, IFileShelfPaths paths)
     {
         ArgumentNullException.ThrowIfNull(shelf);
+        ArgumentNullException.ThrowIfNull(paths);
         _shelf = shelf;
+        _paths = paths;
+        _maintenance = new FileShelfMaintenance(shelf, paths);
 
         InitializeComponent();
         _shelf.Changed += OnShelfChanged;
@@ -61,7 +73,7 @@ public partial class FileShelfWindow : Window
             EmptyText.Visibility = Visibility.Visible;
             EntryScroll.Visibility = Visibility.Collapsed;
             EntryList.ItemsSource = null;
-            StatusText.Text = DefaultStatus;
+            ApplyStatus();
             return;
         }
 
@@ -69,19 +81,33 @@ public partial class FileShelfWindow : Window
         for (var index = 0; index < entries.Count; index++)
         {
             var entry = entries[index];
-            var missing = !PathExists(entry.Path);
+            var missing = !_paths.Exists(entry.Path);
             rows[index] = new FileShelfRow(
                 entry.Id,
                 DisplayName(entry.Path),
                 entry.Path,
                 missing ? MissingStatus : string.Empty,
-                missing);
+                missing,
+                entry.Pinned,
+                entry.Pinned ? "Unpin" : "Pin");
         }
 
         EmptyText.Visibility = Visibility.Collapsed;
         EntryScroll.Visibility = Visibility.Visible;
         EntryList.ItemsSource = rows;
-        StatusText.Text = DefaultStatus;
+        ApplyStatus();
+    }
+
+    private void ApplyStatus()
+    {
+        StatusText.Text = _pendingStatus ?? DefaultStatus;
+        _pendingStatus = null;
+    }
+
+    private void SetStatus(string text)
+    {
+        _pendingStatus = text;
+        StatusText.Text = text;
     }
 
     private void OnDragOver(object sender, DragEventArgs e)
@@ -123,19 +149,25 @@ public partial class FileShelfWindow : Window
             }
 
             var added = _shelf.Entries.Count - before;
-            StatusText.Text = added == 1 ? "Added 1 path." : "Added " + added + " paths.";
+            SetStatus(added == 1 ? "Added 1 path." : "Added " + added + " paths.");
         }
         catch (Exception ex) when (ex is ArgumentException
             or IOException
             or UnauthorizedAccessException
             or InvalidOperationException)
         {
-            StatusText.Text = ex.Message;
+            SetStatus(ex.Message);
         }
     }
 
     private void OnEntryMouseDown(object sender, MouseButtonEventArgs e)
     {
+        if (e.OriginalSource is DependencyObject source && FindAncestor<Button>(source) is not null)
+        {
+            _pressedId = null;
+            return;
+        }
+
         if (sender is not FrameworkElement { Tag: Guid id })
         {
             return;
@@ -143,6 +175,86 @@ public partial class FileShelfWindow : Window
 
         _pressedId = id;
         _dragStart = e.GetPosition(this);
+    }
+
+    private void OnRowActionMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        _ = e;
+        if (sender is Button)
+        {
+            _pressedId = null;
+        }
+    }
+
+    private void OnPinClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: Guid id })
+        {
+            return;
+        }
+
+        try
+        {
+            var entry = _shelf.Find(id);
+            if (entry is null || !_maintenance.TogglePinned(id))
+            {
+                SetStatus("That entry is no longer on the shelf.");
+                return;
+            }
+
+            SetStatus(entry.Pinned ? "Unpinned." : "Pinned.");
+        }
+        catch (Exception ex) when (ex is IOException
+            or UnauthorizedAccessException
+            or InvalidOperationException)
+        {
+            SetStatus(ex.Message);
+        }
+    }
+
+    private void OnRemoveClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: Guid id })
+        {
+            return;
+        }
+
+        try
+        {
+            if (!_maintenance.Remove(id))
+            {
+                SetStatus("That entry is no longer on the shelf.");
+                return;
+            }
+
+            SetStatus("Removed.");
+        }
+        catch (Exception ex) when (ex is IOException
+            or UnauthorizedAccessException
+            or InvalidOperationException)
+        {
+            SetStatus(ex.Message);
+        }
+    }
+
+    private void OnDropMissingClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var dropped = _maintenance.DropMissing();
+            SetStatus(dropped switch
+            {
+                0 => "No missing files to drop.",
+                1 => "Dropped 1 missing path.",
+                _ => "Dropped " + dropped + " missing paths."
+            });
+        }
+        catch (Exception ex) when (ex is IOException
+            or UnauthorizedAccessException
+            or InvalidOperationException)
+        {
+            SetStatus(ex.Message);
+        }
     }
 
     private void OnEntryMouseMove(object sender, MouseEventArgs e)
@@ -168,7 +280,7 @@ public partial class FileShelfWindow : Window
 
         var data = new DataObject();
         data.SetData(EntryIdFormat, id.ToString("D"));
-        if (PathExists(entry.Path))
+        if (_paths.Exists(entry.Path))
         {
             data.SetData(DataFormats.FileDrop, new[] { entry.Path });
         }
@@ -179,7 +291,7 @@ public partial class FileShelfWindow : Window
         }
         catch (InvalidOperationException ex)
         {
-            StatusText.Text = ex.Message;
+            SetStatus(ex.Message);
         }
     }
 
@@ -204,11 +316,11 @@ public partial class FileShelfWindow : Window
 
         if (!_shelf.Move(id, target))
         {
-            StatusText.Text = "That entry is no longer on the shelf.";
+            SetStatus("That entry is no longer on the shelf.");
             return;
         }
 
-        StatusText.Text = "Reordered.";
+        SetStatus("Reordered.");
     }
 
     private int DropIndex(object sender, DragEventArgs e)
@@ -263,16 +375,20 @@ public partial class FileShelfWindow : Window
         return data.GetData(EntryIdFormat) is string text && Guid.TryParse(text, out id) && id != Guid.Empty;
     }
 
-    private static bool PathExists(string path)
+    private static T? FindAncestor<T>(DependencyObject? current)
+        where T : DependencyObject
     {
-        try
+        while (current is not null)
         {
-            return File.Exists(path) || Directory.Exists(path);
+            if (current is T match)
+            {
+                return match;
+            }
+
+            current = System.Windows.Media.VisualTreeHelper.GetParent(current);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            return false;
-        }
+
+        return null;
     }
 
     private static string DisplayName(string path)
