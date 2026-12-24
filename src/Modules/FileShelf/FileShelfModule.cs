@@ -4,14 +4,15 @@ namespace Trayforge.Modules.FileShelf;
 
 /// <summary>
 /// Paths dropped onto a window, stored as JSON in the module folder.
-/// An entry can be dragged back out. A path whose file is gone stays listed.
+/// An entry can be dragged back out, pinned, or removed. Missing-file cleanup
+/// drops unpinned paths whose files are gone and keeps pinned entries.
 /// Turning the module off closes the window and leaves the file where it is.
 /// </summary>
 public sealed class FileShelfModule : TrayModuleBase
 {
     public const string ModuleId = "file-shelf";
     public const string DisplayName = "File shelf";
-    public const string Summary = "Keeps files and folders you drop onto a window. Drag an entry back out to use it again. Paths stay in this module's folder, including a path whose file is gone.";
+    public const string Summary = "Keeps files and folders you drop onto a window. Drag an entry back out to use it again. Pin an entry to keep it, remove one, or drop unpinned paths whose files are gone.";
 
     private readonly FileShelfStore _store;
     private readonly IFileShelfView _view;

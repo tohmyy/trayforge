@@ -29,6 +29,7 @@ public class FileShelfTests
         var entry = Assert.Single(loaded.Entries);
         Assert.Equal(created.Id, entry.Id);
         Assert.Equal(file, entry.Path);
+        Assert.False(entry.Pinned);
         Assert.Null(loaded.LoadProblem);
     }
 
@@ -170,7 +171,147 @@ public class FileShelfTests
         var entry = Assert.Single(store.Entries);
         Assert.Equal(kept, entry.Id);
         Assert.Equal(@"C:\kept.txt", entry.Path);
+        Assert.False(entry.Pinned);
         Assert.Null(store.LoadProblem);
+    }
+
+    [Fact]
+    public void An_older_shelf_file_without_pinned_loads_as_unpinned()
+    {
+        using var temp = new TempDirectory();
+        var kept = Guid.NewGuid();
+        var json = """
+            {
+              "version": 1,
+              "entries": [
+                { "id": "PLACEHOLDER", "path": "C:\\legacy.txt" }
+              ]
+            }
+            """;
+        json = json.Replace("PLACEHOLDER", kept.ToString("D"), StringComparison.Ordinal);
+        File.WriteAllText(Path.Combine(temp.Path, FileShelfStore.FileName), json);
+
+        var store = FileShelfStore.Load(temp.Path);
+        var entry = Assert.Single(store.Entries);
+        Assert.Equal(kept, entry.Id);
+        Assert.Equal(@"C:\legacy.txt", entry.Path);
+        Assert.False(entry.Pinned);
+
+        var maintenance = new FileShelfMaintenance(store, new FakeShelfPaths());
+        Assert.True(maintenance.SetPinned(kept, true));
+
+        var loaded = FileShelfStore.Load(temp.Path);
+        var pinned = Assert.Single(loaded.Entries);
+        Assert.Equal(kept, pinned.Id);
+        Assert.True(pinned.Pinned);
+    }
+
+    [Fact]
+    public void Pin_and_unpin_persist_across_reload()
+    {
+        using var temp = new TempDirectory();
+        var store = FileShelfStore.Load(temp.Path);
+        var created = store.Add(Path.Combine(temp.Path, "keep.txt"));
+        var maintenance = new FileShelfMaintenance(store, new FakeShelfPaths());
+
+        Assert.True(maintenance.SetPinned(created.Id, true));
+        Assert.True(Assert.Single(store.Entries).Pinned);
+        Assert.False(maintenance.SetPinned(Guid.NewGuid(), true));
+
+        var pinned = FileShelfStore.Load(temp.Path);
+        Assert.True(Assert.Single(pinned.Entries).Pinned);
+        Assert.Equal(created.Id, pinned.Entries[0].Id);
+
+        Assert.True(maintenance.TogglePinned(created.Id));
+        Assert.False(Assert.Single(store.Entries).Pinned);
+        Assert.False(maintenance.TogglePinned(Guid.NewGuid()));
+
+        var unpinned = FileShelfStore.Load(temp.Path);
+        Assert.False(Assert.Single(unpinned.Entries).Pinned);
+    }
+
+    [Fact]
+    public void Remove_drops_the_entry_and_persists()
+    {
+        using var temp = new TempDirectory();
+        var store = FileShelfStore.Load(temp.Path);
+        var first = store.Add(Path.Combine(temp.Path, "one.txt"));
+        var second = store.Add(Path.Combine(temp.Path, "two.txt"));
+        var maintenance = new FileShelfMaintenance(store, new FakeShelfPaths());
+        Assert.True(maintenance.SetPinned(second.Id, true));
+
+        Assert.True(maintenance.Remove(first.Id));
+        Assert.Equal(new[] { second.Path }, Paths(store));
+        Assert.True(Assert.Single(store.Entries).Pinned);
+        Assert.False(maintenance.Remove(first.Id));
+        Assert.False(maintenance.Remove(Guid.NewGuid()));
+
+        Assert.True(maintenance.Remove(second.Id));
+        Assert.Empty(store.Entries);
+
+        var loaded = FileShelfStore.Load(temp.Path);
+        Assert.Empty(loaded.Entries);
+    }
+
+    [Fact]
+    public void Drop_missing_keeps_pinned_and_present_paths()
+    {
+        using var temp = new TempDirectory();
+        var store = FileShelfStore.Load(temp.Path);
+        var pinnedPresent = store.Add(Path.Combine(temp.Path, "pinned-present.txt"));
+        var pinnedMissing = store.Add(Path.Combine(temp.Path, "pinned-missing.txt"));
+        var present = store.Add(Path.Combine(temp.Path, "present.txt"));
+        var missing = store.Add(Path.Combine(temp.Path, "missing.txt"));
+        var alsoMissing = store.Add(Path.Combine(temp.Path, "also-missing.txt"));
+
+        var paths = new FakeShelfPaths();
+        paths.Add(pinnedPresent.Path);
+        paths.Add(present.Path);
+        var maintenance = new FileShelfMaintenance(store, paths);
+        Assert.True(maintenance.SetPinned(pinnedPresent.Id, true));
+        Assert.True(maintenance.SetPinned(pinnedMissing.Id, true));
+
+        var dropped = maintenance.DropMissing();
+
+        Assert.Equal(2, dropped);
+        Assert.Equal(
+            new[] { pinnedPresent.Id, pinnedMissing.Id, present.Id },
+            Ids(store));
+        Assert.Equal(
+            new[] { pinnedPresent.Path, pinnedMissing.Path, present.Path },
+            Paths(store));
+        Assert.True(store.Find(pinnedPresent.Id)!.Pinned);
+        Assert.True(store.Find(pinnedMissing.Id)!.Pinned);
+        Assert.False(store.Find(present.Id)!.Pinned);
+        Assert.Null(store.Find(missing.Id));
+        Assert.Null(store.Find(alsoMissing.Id));
+
+        Assert.Equal(0, maintenance.DropMissing());
+
+        var loaded = FileShelfStore.Load(temp.Path);
+        Assert.Equal(
+            new[] { pinnedPresent.Id, pinnedMissing.Id, present.Id },
+            Ids(loaded));
+        Assert.True(loaded.Entries[0].Pinned);
+        Assert.True(loaded.Entries[1].Pinned);
+        Assert.False(loaded.Entries[2].Pinned);
+    }
+
+    [Fact]
+    public void File_system_paths_see_files_and_folders_and_not_missing_names()
+    {
+        using var temp = new TempDirectory();
+        var file = Path.Combine(temp.Path, "notes.txt");
+        var folder = Path.Combine(temp.Path, "folder");
+        var missing = Path.Combine(temp.Path, "gone.txt");
+        File.WriteAllText(file, "hello");
+        Directory.CreateDirectory(folder);
+        var paths = new FileSystemFileShelfPaths();
+
+        Assert.True(paths.Exists(file));
+        Assert.True(paths.Exists(folder));
+        Assert.False(paths.Exists(missing));
+        Assert.False(paths.Exists("  "));
     }
 
     [Fact]
@@ -248,6 +389,15 @@ public class FileShelfTests
 
     private static Guid[] Ids(FileShelfStore store)
         => store.Entries.Select(entry => entry.Id).ToArray();
+
+    private sealed class FakeShelfPaths : IFileShelfPaths
+    {
+        private readonly HashSet<string> _present = new(StringComparer.OrdinalIgnoreCase);
+
+        public void Add(string path) => _present.Add(path);
+
+        public bool Exists(string path) => _present.Contains(path);
+    }
 
     private sealed class RecordingShelfView : IFileShelfView
     {
