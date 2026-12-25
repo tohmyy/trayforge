@@ -27,5 +27,6 @@
     <ProjectReference Include="..\..\src\Modules\ColorPicker\Trayforge.Modules.ColorPicker.csproj" />
     <ProjectReference Include="..\..\src\Modules\Screenshot\Trayforge.Modules.Screenshot.csproj" />
     <ProjectReference Include="..\..\src\Modules\FileShelf\Trayforge.Modules.FileShelf.csproj" />
+    <ProjectReference Include="..\..\src\Modules\QuickToggles\Trayforge.Modules.QuickToggles.csproj" />
   </ItemGroup>
 </Project>
