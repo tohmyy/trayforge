@@ -31,6 +31,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Trayforge.Modules.Screensho
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Trayforge.Modules.FileShelf", "src\Modules\FileShelf\Trayforge.Modules.FileShelf.csproj", "{A7C3E91B-4D28-4F16-8A50-1B9C2E7D4F81}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Trayforge.Modules.QuickToggles", "src\Modules\QuickToggles\Trayforge.Modules.QuickToggles.csproj", "{851A2CCE-E0A8-4636-81AF-B0B36B62CBF0}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -84,6 +86,10 @@ Global
 		{A7C3E91B-4D28-4F16-8A50-1B9C2E7D4F81}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{A7C3E91B-4D28-4F16-8A50-1B9C2E7D4F81}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{A7C3E91B-4D28-4F16-8A50-1B9C2E7D4F81}.Release|Any CPU.Build.0 = Release|Any CPU
+		{851A2CCE-E0A8-4636-81AF-B0B36B62CBF0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{851A2CCE-E0A8-4636-81AF-B0B36B62CBF0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{851A2CCE-E0A8-4636-81AF-B0B36B62CBF0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{851A2CCE-E0A8-4636-81AF-B0B36B62CBF0}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{784F557D-4C49-4458-ABAD-7A2B6B4A74F0} = {187B02C0-C56B-4E49-A595-7B96D392F61C}
@@ -98,5 +104,6 @@ Global
 		{C4E8A91B-7D23-4F16-9A50-2B8C1E6D4F70} = {1AC093CF-244D-408F-A8EC-4F9DA34CF787}
 		{33E12525-5824-4F36-81D2-CE74AE3DF7FB} = {1AC093CF-244D-408F-A8EC-4F9DA34CF787}
 		{A7C3E91B-4D28-4F16-8A50-1B9C2E7D4F81} = {1AC093CF-244D-408F-A8EC-4F9DA34CF787}
+		{851A2CCE-E0A8-4636-81AF-B0B36B62CBF0} = {1AC093CF-244D-408F-A8EC-4F9DA34CF787}
 	EndGlobalSection
 EndGlobal

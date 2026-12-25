@@ -11,6 +11,7 @@ using Trayforge.Modules.ColorPicker;
 using Trayforge.Modules.FileShelf;
 using Trayforge.Modules.KeepAwake;
 using Trayforge.Modules.PastePlainText;
+using Trayforge.Modules.QuickToggles;
 using Trayforge.Modules.Screenshot;
 using Trayforge.Modules.TextSnippets;
 using Trayforge.Modules.UrlCleaner;
@@ -40,6 +41,7 @@ public partial class App : Application
     private ColorPickerStore? _recentColors;
     private ColorPickerCommands? _colorCommands;
     private ScreenshotCommands? _screenshotCommands;
+    private QuickTogglesCommands? _quickToggles;
     private bool _exiting;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -176,6 +178,9 @@ public partial class App : Application
         var fileShelfView = new FileShelfView();
         _fileShelf = fileShelfView;
         registry.Register(new FileShelfModuleFactory(fileShelf, fileShelfView));
+        var quickToggles = new QuickTogglesCommands(new Win32ThemeRegistry());
+        _quickToggles = quickToggles;
+        registry.Register(new QuickTogglesModuleFactory(quickToggles));
 
         _activity = new ActivityLog(inner: new TraceModuleLog());
         _host = new ModuleHost(registry, settings, _activity, TrayforgePaths.ModuleStorageRoot());
@@ -241,6 +246,11 @@ public partial class App : Application
             commands.Add(new TrayCommand("Capture region", CaptureRegion));
         }
 
+        if (_quickToggles is { IsAvailable: true })
+        {
+            commands.Add(new TrayCommand(_quickToggles.AppThemeMenuLabel, ToggleAppTheme));
+        }
+
         return commands.ToArray();
     }
 
@@ -295,6 +305,23 @@ public partial class App : Application
         }
     }
 
+    private void ToggleAppTheme()
+    {
+        if (_quickToggles is not { IsAvailable: true })
+        {
+            return;
+        }
+
+        try
+        {
+            _quickToggles.ToggleAppTheme();
+        }
+        catch (Exception ex) when (IsThemeFailure(ex))
+        {
+            MessageBox.Show(ex.Message, "Trayforge", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private void CaptureRegion()
     {
         if (_screenshotCommands is not { IsAvailable: true })
@@ -330,6 +357,14 @@ public partial class App : Application
             or IOException
             or PlatformNotSupportedException
             or UnauthorizedAccessException;
+
+    private static bool IsThemeFailure(Exception exception)
+        => exception is ArgumentException
+            or InvalidOperationException
+            or IOException
+            or PlatformNotSupportedException
+            or UnauthorizedAccessException
+            or System.Security.SecurityException;
 
     private void ShowSettingsFromAnyThread()
     {
