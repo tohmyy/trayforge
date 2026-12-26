@@ -246,9 +246,19 @@ public partial class App : Application
             commands.Add(new TrayCommand("Capture region", CaptureRegion));
         }
 
-        if (_quickToggles is { IsAvailable: true })
+        if (_quickToggles is not null)
         {
-            commands.Add(new TrayCommand(_quickToggles.AppThemeMenuLabel, ToggleAppTheme));
+            foreach (var item in _quickToggles.MenuItems)
+            {
+                if (string.Equals(item.Id, QuickTogglesMenu.AppThemeId, StringComparison.Ordinal))
+                {
+                    commands.Add(new TrayCommand(item.Label, ToggleAppTheme));
+                }
+                else if (string.Equals(item.Id, QuickTogglesMenu.SystemThemeId, StringComparison.Ordinal))
+                {
+                    commands.Add(new TrayCommand(item.Label, ToggleSystemTheme));
+                }
+            }
         }
 
         return commands.ToArray();
@@ -315,6 +325,23 @@ public partial class App : Application
         try
         {
             _quickToggles.ToggleAppTheme();
+        }
+        catch (Exception ex) when (IsThemeFailure(ex))
+        {
+            MessageBox.Show(ex.Message, "Trayforge", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void ToggleSystemTheme()
+    {
+        if (_quickToggles is not { IsAvailable: true })
+        {
+            return;
+        }
+
+        try
+        {
+            _quickToggles.ToggleSystemTheme();
         }
         catch (Exception ex) when (IsThemeFailure(ex))
         {
