@@ -3,7 +3,7 @@
     <TargetFramework>net8.0</TargetFramework>
     <RootNamespace>Trayforge.Modules.QuickToggles</RootNamespace>
     <AssemblyName>Trayforge.Modules.QuickToggles</AssemblyName>
-    <Description>Quick toggles module for Trayforge. Reads and writes the current-user app theme.</Description>
+    <Description>Quick toggles module for Trayforge. Reads and writes the current-user app and system theme.</Description>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 

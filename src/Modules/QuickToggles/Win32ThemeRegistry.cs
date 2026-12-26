@@ -22,7 +22,7 @@ public sealed partial class Win32ThemeRegistry : IThemeRegistry
         if (!OperatingSystem.IsWindows())
         {
             throw new PlatformNotSupportedException(
-                "The app theme is stored in the current-user registry, which is only available on Windows.");
+                "The theme is stored in the current-user registry, which is only available on Windows.");
         }
 
         return GetDwordNative(valueName);
@@ -34,7 +34,7 @@ public sealed partial class Win32ThemeRegistry : IThemeRegistry
         if (!OperatingSystem.IsWindows())
         {
             throw new PlatformNotSupportedException(
-                "The app theme is stored in the current-user registry, which is only available on Windows.");
+                "The theme is stored in the current-user registry, which is only available on Windows.");
         }
 
         SetDwordNative(valueName, value);
