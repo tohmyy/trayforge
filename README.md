@@ -19,7 +19,7 @@ The idea of a single icon that hosts optional modules was inspired by modular me
 | Screenshot | Included. Off until you enable it. |
 | File shelf | Included. Off until you enable it. |
 | Quick toggles | Included. Off until you enable it. |
-| Per-app volume | Planned |
+| Per-app volume | Included. Off until you enable it. |
 | Window layouts and snapping | Planned |
 | System monitor | Planned |
 | Mouse tweaks | Planned |
@@ -48,6 +48,7 @@ The shell is a .NET 8 WPF application. WPF provides the settings window, and the
 - **Trayforge.Modules.Screenshot** adds Capture full screen and Capture region to the tray menu while the module is on. Full screen copies the virtual screen. Region asks you to drag a rectangle, or press Esc to cancel. Each capture is saved as a PNG under `Pictures\Trayforge`, then an annotation window opens with pen, arrow, rectangle, and text tools. Save writes the annotated image over that file. Copy puts the annotated image on the clipboard. Until you save, the file on disk is still the unannotated capture.
 - **Trayforge.Modules.FileShelf** keeps files and folders you drop onto a window. Drag an entry back out to use it again, or drag it onto another row to reorder the list. Pin an entry to keep it, remove one, or drop unpinned paths whose files are gone. Paths are stored as JSON in the module folder. A path whose file is gone stays listed until you remove it or run that cleanup. The window opens when you turn the module on. If you close it, right-click the tray icon and choose Show file shelf.
 - **Trayforge.Modules.QuickToggles** adds App theme and System theme to the tray menu while the module is on. Each item shows whether that setting currently uses the light theme or the dark theme, and choosing it switches the setting. Settings can hide either item. Hiding a toggle leaves the registry as it is. A missing `AppsUseLightTheme` or `SystemUsesLightTheme` value is treated as light.
+- **Trayforge.Modules.VolumeMixer** lists current audio sessions while the module is on. Each row shows the process name, a mute button, and a volume slider. The window opens when you turn the module on. If you close it, right-click the tray icon and choose Show per-app volume. Remembering a volume for the next time that app plays is a later change.
 
 Built-in modules are compiled into the application. "Not loaded" means Trayforge does not create the module object and does not start its work. Loading optional assemblies only when their module is enabled is a later roadmap item.
 

@@ -15,6 +15,7 @@ using Trayforge.Modules.QuickToggles;
 using Trayforge.Modules.Screenshot;
 using Trayforge.Modules.TextSnippets;
 using Trayforge.Modules.UrlCleaner;
+using Trayforge.Modules.VolumeMixer;
 using Trayforge.Shell;
 
 namespace Trayforge;
@@ -42,6 +43,7 @@ public partial class App : Application
     private ColorPickerCommands? _colorCommands;
     private ScreenshotCommands? _screenshotCommands;
     private QuickTogglesCommands? _quickToggles;
+    private VolumeMixerView? _volumeMixer;
     private bool _exiting;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -181,6 +183,9 @@ public partial class App : Application
         var quickToggles = new QuickTogglesCommands(new Win32ThemeRegistry());
         _quickToggles = quickToggles;
         registry.Register(new QuickTogglesModuleFactory(quickToggles));
+        var volumeMixerView = new VolumeMixerView();
+        _volumeMixer = volumeMixerView;
+        registry.Register(new VolumeMixerModuleFactory(new CoreAudioSessionCatalog(), volumeMixerView));
 
         _activity = new ActivityLog(inner: new TraceModuleLog());
         _host = new ModuleHost(registry, settings, _activity, TrayforgePaths.ModuleStorageRoot());
@@ -228,6 +233,11 @@ public partial class App : Application
         if (_fileShelf is { CanOpen: true })
         {
             commands.Add(new TrayCommand("Show file shelf", _fileShelf.Open));
+        }
+
+        if (_volumeMixer is { CanOpen: true })
+        {
+            commands.Add(new TrayCommand("Show per-app volume", _volumeMixer.Open));
         }
 
         if (_pasteCommands is { IsAvailable: true })
