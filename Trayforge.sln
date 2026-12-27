@@ -33,6 +33,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Trayforge.Modules.FileShelf
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Trayforge.Modules.QuickToggles", "src\Modules\QuickToggles\Trayforge.Modules.QuickToggles.csproj", "{851A2CCE-E0A8-4636-81AF-B0B36B62CBF0}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Trayforge.Modules.VolumeMixer", "src\Modules\VolumeMixer\Trayforge.Modules.VolumeMixer.csproj", "{B2E7C41A-9D35-4F08-8A61-3C7E5B9D2A14}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -90,6 +92,10 @@ Global
 		{851A2CCE-E0A8-4636-81AF-B0B36B62CBF0}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{851A2CCE-E0A8-4636-81AF-B0B36B62CBF0}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{851A2CCE-E0A8-4636-81AF-B0B36B62CBF0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B2E7C41A-9D35-4F08-8A61-3C7E5B9D2A14}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B2E7C41A-9D35-4F08-8A61-3C7E5B9D2A14}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B2E7C41A-9D35-4F08-8A61-3C7E5B9D2A14}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B2E7C41A-9D35-4F08-8A61-3C7E5B9D2A14}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{784F557D-4C49-4458-ABAD-7A2B6B4A74F0} = {187B02C0-C56B-4E49-A595-7B96D392F61C}
@@ -105,5 +111,6 @@ Global
 		{33E12525-5824-4F36-81D2-CE74AE3DF7FB} = {1AC093CF-244D-408F-A8EC-4F9DA34CF787}
 		{A7C3E91B-4D28-4F16-8A50-1B9C2E7D4F81} = {1AC093CF-244D-408F-A8EC-4F9DA34CF787}
 		{851A2CCE-E0A8-4636-81AF-B0B36B62CBF0} = {1AC093CF-244D-408F-A8EC-4F9DA34CF787}
+		{B2E7C41A-9D35-4F08-8A61-3C7E5B9D2A14} = {1AC093CF-244D-408F-A8EC-4F9DA34CF787}
 	EndGlobalSection
 EndGlobal

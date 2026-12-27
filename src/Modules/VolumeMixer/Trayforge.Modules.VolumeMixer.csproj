@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Trayforge.Modules.VolumeMixer</RootNamespace>
+    <AssemblyName>Trayforge.Modules.VolumeMixer</AssemblyName>
+    <Description>Volume mixer module for Trayforge. Lists current audio sessions with a mute button and a volume slider.</Description>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Trayforge.Core\Trayforge.Core.csproj" />
+  </ItemGroup>
+</Project>
