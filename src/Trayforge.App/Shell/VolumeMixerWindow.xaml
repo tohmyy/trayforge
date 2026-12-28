@@ -46,7 +46,7 @@
       <TextBlock Margin="0,4,0,0"
                  TextWrapping="Wrap"
                  Foreground="{StaticResource MutedBrush}"
-                 Text="Each row is an audio session. Mute it, or drag the slider to change that app's volume."/>
+                 Text="Each row is an audio session. Mute it, or drag the slider to change that app's volume. That choice is remembered the next time the app plays."/>
     </StackPanel>
     <TextBlock x:Name="StatusText"
                DockPanel.Dock="Bottom"
