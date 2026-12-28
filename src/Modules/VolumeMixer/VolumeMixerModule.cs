@@ -5,14 +5,15 @@ namespace Trayforge.Modules.VolumeMixer;
 
 /// <summary>
 /// Lists current audio sessions while it is on. Each row shows the process name,
-/// a mute button, and a volume slider. Turning the module off closes the window.
-/// Remembered per-app volume is a later change.
+/// a mute button, and a volume slider. Volume and mute are remembered per process
+/// name in the module folder and reapplied when a matching session appears.
+/// Turning the module off closes the window and leaves that memory where it is.
 /// </summary>
 public sealed class VolumeMixerModule : TrayModuleBase
 {
     public const string ModuleId = "volume-mixer";
     public const string DisplayName = "Per-app volume";
-    public const string Summary = "Lists current audio sessions with the process name, a mute button, and a volume slider.";
+    public const string Summary = "Lists current audio sessions with the process name, a mute button, and a volume slider. Volume and mute are remembered per process name and reapplied when that app plays again.";
 
     private readonly IAudioSessionCatalog _catalog;
     private readonly IVolumeMixerView _view;
@@ -32,7 +33,14 @@ public sealed class VolumeMixerModule : TrayModuleBase
         var ready = false;
         try
         {
-            _viewModel = new VolumeMixerViewModel(_catalog);
+            var directory = context.PrepareStorageDirectory();
+            var store = VolumeMemoryStore.Load(directory);
+            if (store.LoadProblem is string problem)
+            {
+                context.Log.ReportError(Id, problem);
+            }
+
+            _viewModel = new VolumeMixerViewModel(_catalog, new VolumeMemory(store));
             try
             {
                 _viewModel.Refresh();
@@ -43,7 +51,7 @@ public sealed class VolumeMixerModule : TrayModuleBase
             }
 
             _view.Show(_viewModel);
-            context.Log.Info(Id, "Per-app volume is showing current audio sessions.");
+            context.Log.Info(Id, "Per-app volume is showing current audio sessions. Volume and mute are remembered per process name.");
             ready = true;
         }
         finally

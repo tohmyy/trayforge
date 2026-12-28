@@ -10,7 +10,7 @@ namespace Trayforge.Shell;
 
 public partial class VolumeMixerWindow : Window
 {
-    private const string DefaultStatus = "Mute a session, or drag its slider to change that app's volume.";
+    private const string DefaultStatus = "Mute a session, or drag its slider to change that app's volume. The mixer remembers it for the next time that app plays.";
 
     private readonly VolumeMixerViewModel _viewModel;
     private readonly DispatcherTimer _refreshTimer;

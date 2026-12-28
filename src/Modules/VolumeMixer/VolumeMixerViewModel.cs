@@ -3,16 +3,25 @@ namespace Trayforge.Modules.VolumeMixer;
 /// <summary>
 /// Lists current audio sessions for the mixer window. Refresh drops a session
 /// that is no longer in the catalog. Slider and mute changes call the session.
+/// When memory is present, a newly listed session is restored to the remembered
+/// volume and mute for its process name, and later changes are saved.
 /// </summary>
 public sealed class VolumeMixerViewModel
 {
     private readonly IAudioSessionCatalog _catalog;
+    private readonly VolumeMemory? _memory;
     private readonly List<VolumeSession> _sessions = new();
 
     public VolumeMixerViewModel(IAudioSessionCatalog catalog)
+        : this(catalog, memory: null)
+    {
+    }
+
+    public VolumeMixerViewModel(IAudioSessionCatalog catalog, VolumeMemory? memory)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         _catalog = catalog;
+        _memory = memory;
     }
 
     public IReadOnlyList<VolumeSession> Sessions => _sessions;
@@ -58,7 +67,9 @@ public sealed class VolumeMixerViewModel
             }
             else
             {
-                next.Add(new VolumeSession(session));
+                var created = new VolumeSession(session);
+                _memory?.Reapply(created);
+                next.Add(created);
             }
         }
 
@@ -81,6 +92,7 @@ public sealed class VolumeMixerViewModel
         }
 
         session.SetVolume(volume);
+        Remember(session);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -93,6 +105,7 @@ public sealed class VolumeMixerViewModel
         }
 
         session.SetVolumePercent(percent);
+        Remember(session);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -105,6 +118,7 @@ public sealed class VolumeMixerViewModel
         }
 
         session.SetMute(muted);
+        Remember(session);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -117,8 +131,11 @@ public sealed class VolumeMixerViewModel
         }
 
         session.ToggleMute();
+        Remember(session);
         Changed?.Invoke(this, EventArgs.Empty);
     }
+
+    private void Remember(VolumeSession session) => _memory?.Remember(session);
 
     public void ReleaseSessions()
     {
