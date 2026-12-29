@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Trayforge.Modules.WindowLayouts</RootNamespace>
+    <AssemblyName>Trayforge.Modules.WindowLayouts</AssemblyName>
+    <Description>Window layouts module for Trayforge. Records the bounds and process name of visible top-level windows as a named layout.</Description>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Trayforge.Core\Trayforge.Core.csproj" />
+  </ItemGroup>
+</Project>
