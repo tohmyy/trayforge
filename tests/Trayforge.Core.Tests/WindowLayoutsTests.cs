@@ -1,0 +1,331 @@
+using System.Text.Json;
+using Trayforge.Core.Modules;
+using Trayforge.Core.Tests.Support;
+using Trayforge.Modules.WindowLayouts;
+
+namespace Trayforge.Core.Tests;
+
+public class WindowLayoutsTests
+{
+    [Fact]
+    public void Factory_metadata_matches_the_module()
+    {
+        using var temp = new TempDirectory();
+        var store = WindowLayoutStore.Load(temp.Path);
+        var commands = new WindowLayoutsCommands(new FakeWindowEnumerator(), new FakeLayoutNamePrompt(), store);
+        var factory = new WindowLayoutsModuleFactory(commands, store);
+
+        using var module = factory.Create();
+
+        Assert.Equal(WindowLayoutsModule.ModuleId, factory.Id);
+        Assert.Equal("window-layouts", module.Id);
+        Assert.Equal(factory.Name, module.Name);
+        Assert.Equal(factory.Description, module.Description);
+        Assert.Equal("Window layouts", factory.SettingsSection.Title);
+        Assert.Empty(factory.SettingsSection.Fields);
+        Assert.Empty(factory.SettingsSection.Actions);
+    }
+
+    [Fact]
+    public void Document_records_bounds_and_process_name_from_a_fake_window_list()
+    {
+        var windows = new[]
+        {
+            new TopLevelWindow("notepad", Left: 40, Top: 60, Width: 800, Height: 600, Minimized: false),
+            new TopLevelWindow("chrome", Left: -1920, Top: 0, Width: 1280, Height: 800, Minimized: false)
+        };
+
+        var layout = WindowLayoutDocument.Capture("  Desk  ", windows);
+
+        Assert.Equal("Desk", layout.Name);
+        Assert.Equal(2, layout.Windows.Count);
+        Assert.Equal("notepad", layout.Windows[0].ProcessName);
+        Assert.Equal(40, layout.Windows[0].Left);
+        Assert.Equal(60, layout.Windows[0].Top);
+        Assert.Equal(800, layout.Windows[0].Width);
+        Assert.Equal(600, layout.Windows[0].Height);
+        Assert.False(layout.Windows[0].Minimized);
+        Assert.Equal("chrome", layout.Windows[1].ProcessName);
+        Assert.Equal(-1920, layout.Windows[1].Left);
+        Assert.Equal(0, layout.Windows[1].Top);
+        Assert.Equal(1280, layout.Windows[1].Width);
+        Assert.Equal(800, layout.Windows[1].Height);
+        Assert.False(layout.Windows[1].Minimized);
+    }
+
+    [Fact]
+    public void Document_stores_a_minimized_window_and_marks_it_minimized()
+    {
+        var windows = new[]
+        {
+            new TopLevelWindow("notepad", Left: 40, Top: 60, Width: 800, Height: 600, Minimized: false),
+            new TopLevelWindow("calc", Left: 120, Top: 80, Width: 320, Height: 480, Minimized: true)
+        };
+
+        var layout = WindowLayoutDocument.Capture("Desk", windows);
+
+        Assert.Equal(2, layout.Windows.Count);
+        var minimized = layout.Windows[1];
+        Assert.Equal("calc", minimized.ProcessName);
+        Assert.Equal(120, minimized.Left);
+        Assert.Equal(80, minimized.Top);
+        Assert.Equal(320, minimized.Width);
+        Assert.Equal(480, minimized.Height);
+        Assert.True(minimized.Minimized);
+        Assert.False(layout.Windows[0].Minimized);
+    }
+
+    [Fact]
+    public void Document_skips_a_window_with_a_blank_process_name()
+    {
+        var windows = new[]
+        {
+            new TopLevelWindow("  ", Left: 0, Top: 0, Width: 100, Height: 100, Minimized: false),
+            new TopLevelWindow("notepad", Left: 10, Top: 20, Width: 300, Height: 200, Minimized: false)
+        };
+
+        var layout = WindowLayoutDocument.Capture("Desk", windows);
+
+        var saved = Assert.Single(layout.Windows);
+        Assert.Equal("notepad", saved.ProcessName);
+    }
+
+    [Fact]
+    public void Document_rejects_a_blank_name()
+    {
+        var windows = new[]
+        {
+            new TopLevelWindow("notepad", Left: 10, Top: 20, Width: 300, Height: 200, Minimized: false)
+        };
+
+        Assert.Throws<ArgumentException>(() => WindowLayoutDocument.Capture("  ", windows));
+        Assert.Throws<ArgumentException>(() => WindowLayoutDocument.Capture("Desk\nlayout", windows));
+    }
+
+    [Fact]
+    public void Save_writes_the_named_layout_as_json_including_a_minimized_window()
+    {
+        using var temp = new TempDirectory();
+        var enumerator = new FakeWindowEnumerator();
+        enumerator.Add(new TopLevelWindow("notepad", Left: 40, Top: 60, Width: 800, Height: 600, Minimized: false));
+        enumerator.Add(new TopLevelWindow("calc", Left: 120, Top: 80, Width: 320, Height: 480, Minimized: true));
+        var prompt = new FakeLayoutNamePrompt { Name = "  Desk  " };
+        var store = WindowLayoutStore.Load(temp.Path);
+        var commands = new WindowLayoutsCommands(enumerator, prompt, store);
+        using var module = Enable(commands, store, temp.Path);
+
+        var savedName = commands.SaveLayout();
+
+        Assert.Equal("Desk", savedName);
+        Assert.Equal(1, enumerator.ListCount);
+        Assert.Equal(1, prompt.AskCount);
+        Assert.Empty(Directory.GetFiles(temp.Path, "*.tmp"));
+
+        var path = Path.Combine(temp.Path, WindowLayoutStore.FileName);
+        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        Assert.Equal(1, document.RootElement.GetProperty("version").GetInt32());
+        var layouts = document.RootElement.GetProperty("layouts");
+        Assert.Equal(1, layouts.GetArrayLength());
+        Assert.Equal("Desk", layouts[0].GetProperty("name").GetString());
+        var windows = layouts[0].GetProperty("windows");
+        Assert.Equal(2, windows.GetArrayLength());
+        Assert.Equal("notepad", windows[0].GetProperty("processName").GetString());
+        Assert.Equal(40, windows[0].GetProperty("left").GetInt32());
+        Assert.Equal(60, windows[0].GetProperty("top").GetInt32());
+        Assert.Equal(800, windows[0].GetProperty("width").GetInt32());
+        Assert.Equal(600, windows[0].GetProperty("height").GetInt32());
+        Assert.False(windows[0].GetProperty("minimized").GetBoolean());
+        Assert.Equal("calc", windows[1].GetProperty("processName").GetString());
+        Assert.Equal(120, windows[1].GetProperty("left").GetInt32());
+        Assert.Equal(80, windows[1].GetProperty("top").GetInt32());
+        Assert.Equal(320, windows[1].GetProperty("width").GetInt32());
+        Assert.Equal(480, windows[1].GetProperty("height").GetInt32());
+        Assert.True(windows[1].GetProperty("minimized").GetBoolean());
+
+        var loaded = WindowLayoutStore.Load(temp.Path);
+        var layout = Assert.Single(loaded.Layouts);
+        Assert.Equal("Desk", layout.Name);
+        Assert.Equal(2, layout.Windows.Count);
+        Assert.True(layout.Windows[1].Minimized);
+        Assert.Equal("calc", layout.Windows[1].ProcessName);
+        Assert.Null(loaded.LoadProblem);
+    }
+
+    [Fact]
+    public void Cancelled_or_blank_name_writes_nothing()
+    {
+        using var temp = new TempDirectory();
+        var enumerator = new FakeWindowEnumerator();
+        enumerator.Add(new TopLevelWindow("notepad", Left: 40, Top: 60, Width: 800, Height: 600, Minimized: false));
+        var prompt = new FakeLayoutNamePrompt { Name = null };
+        var store = WindowLayoutStore.Load(temp.Path);
+        var commands = new WindowLayoutsCommands(enumerator, prompt, store);
+        using var module = Enable(commands, store, temp.Path);
+
+        Assert.Null(commands.SaveLayout());
+        Assert.Equal(0, enumerator.ListCount);
+        Assert.Empty(store.Layouts);
+        Assert.False(File.Exists(Path.Combine(temp.Path, WindowLayoutStore.FileName)));
+
+        prompt.Name = "   ";
+        Assert.Null(commands.SaveLayout());
+        Assert.Equal(0, enumerator.ListCount);
+        Assert.Empty(store.Layouts);
+        Assert.False(File.Exists(Path.Combine(temp.Path, WindowLayoutStore.FileName)));
+    }
+
+    [Fact]
+    public void Saving_a_second_layout_keeps_the_first()
+    {
+        using var temp = new TempDirectory();
+        var enumerator = new FakeWindowEnumerator();
+        enumerator.Add(new TopLevelWindow("notepad", Left: 40, Top: 60, Width: 800, Height: 600, Minimized: false));
+        var prompt = new FakeLayoutNamePrompt { Name = "Desk" };
+        var store = WindowLayoutStore.Load(temp.Path);
+        var commands = new WindowLayoutsCommands(enumerator, prompt, store);
+        using var module = Enable(commands, store, temp.Path);
+
+        Assert.Equal("Desk", commands.SaveLayout());
+
+        prompt.Name = "Laptop";
+        enumerator.Clear();
+        enumerator.Add(new TopLevelWindow("chrome", Left: 0, Top: 0, Width: 1280, Height: 720, Minimized: false));
+        Assert.Equal("Laptop", commands.SaveLayout());
+
+        var loaded = WindowLayoutStore.Load(temp.Path);
+        Assert.Equal(new[] { "Desk", "Laptop" }, loaded.Layouts.Select(layout => layout.Name).ToArray());
+        Assert.Equal("notepad", Assert.Single(loaded.Layouts[0].Windows).ProcessName);
+        Assert.Equal("chrome", Assert.Single(loaded.Layouts[1].Windows).ProcessName);
+    }
+
+    [Fact]
+    public void Saving_the_same_name_replaces_that_layout()
+    {
+        using var temp = new TempDirectory();
+        var enumerator = new FakeWindowEnumerator();
+        enumerator.Add(new TopLevelWindow("notepad", Left: 40, Top: 60, Width: 800, Height: 600, Minimized: false));
+        var prompt = new FakeLayoutNamePrompt { Name = "Desk" };
+        var store = WindowLayoutStore.Load(temp.Path);
+        var commands = new WindowLayoutsCommands(enumerator, prompt, store);
+        using var module = Enable(commands, store, temp.Path);
+        commands.SaveLayout();
+
+        prompt.Name = "desk";
+        enumerator.Clear();
+        enumerator.Add(new TopLevelWindow("calc", Left: 8, Top: 8, Width: 320, Height: 480, Minimized: true));
+        Assert.Equal("desk", commands.SaveLayout());
+
+        var loaded = WindowLayoutStore.Load(temp.Path);
+        var layout = Assert.Single(loaded.Layouts);
+        Assert.Equal("desk", layout.Name);
+        var window = Assert.Single(layout.Windows);
+        Assert.Equal("calc", window.ProcessName);
+        Assert.True(window.Minimized);
+    }
+
+    [Fact]
+    public void Tray_command_saves_only_while_the_module_is_enabled()
+    {
+        using var temp = new TempDirectory();
+        var enumerator = new FakeWindowEnumerator();
+        enumerator.Add(new TopLevelWindow("notepad", Left: 40, Top: 60, Width: 800, Height: 600, Minimized: false));
+        var prompt = new FakeLayoutNamePrompt { Name = "Desk" };
+        var store = WindowLayoutStore.Load(temp.Path);
+        var commands = new WindowLayoutsCommands(enumerator, prompt, store);
+        using var module = new WindowLayoutsModule(commands, store);
+        var (settings, _) = SettingsFactory.Create();
+        var log = new ListModuleLog();
+        var context = new ModuleContext(WindowLayoutsModule.ModuleId, settings, log, temp.Path);
+
+        Assert.False(commands.IsAvailable);
+        Assert.Null(commands.SaveLayout());
+        Assert.Equal(0, prompt.AskCount);
+        Assert.Empty(store.Layouts);
+
+        module.Enable(context);
+
+        Assert.True(commands.IsAvailable);
+        Assert.True(module.IsActive);
+        Assert.Contains(log.Infos, entry => entry.Message.Contains("tray menu", StringComparison.Ordinal));
+        Assert.Equal("Desk", commands.SaveLayout());
+        Assert.Equal("Desk", Assert.Single(store.Layouts).Name);
+
+        module.Disable();
+
+        Assert.False(commands.IsAvailable);
+        Assert.False(module.IsActive);
+        prompt.Name = "Laptop";
+        Assert.Null(commands.SaveLayout());
+        Assert.Equal("Desk", Assert.Single(WindowLayoutStore.Load(temp.Path).Layouts).Name);
+    }
+
+    [Fact]
+    public void Unreadable_layout_file_is_kept_aside()
+    {
+        using var temp = new TempDirectory();
+        File.WriteAllText(Path.Combine(temp.Path, WindowLayoutStore.FileName), "{not json");
+
+        var store = WindowLayoutStore.Load(temp.Path);
+
+        Assert.Empty(store.Layouts);
+        Assert.Contains("kept aside", store.LoadProblem, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(temp.Path, WindowLayoutStore.UnreadableFileName)));
+        Assert.False(File.Exists(Path.Combine(temp.Path, WindowLayoutStore.FileName)));
+    }
+
+    [Fact]
+    public void Win32_enumerator_matches_the_current_platform()
+    {
+        var enumerator = new Win32WindowEnumerator();
+        if (OperatingSystem.IsWindows())
+        {
+            var windows = enumerator.ListVisibleTopLevelWindows();
+            Assert.NotNull(windows);
+            return;
+        }
+
+        Assert.Throws<PlatformNotSupportedException>(() => enumerator.ListVisibleTopLevelWindows());
+    }
+
+    private static WindowLayoutsModule Enable(
+        WindowLayoutsCommands commands,
+        WindowLayoutStore store,
+        string directory)
+    {
+        var module = new WindowLayoutsModule(commands, store);
+        var (settings, _) = SettingsFactory.Create();
+        var context = new ModuleContext(WindowLayoutsModule.ModuleId, settings, new ListModuleLog(), directory);
+        module.Enable(context);
+        return module;
+    }
+
+    private sealed class FakeWindowEnumerator : IWindowEnumerator
+    {
+        private readonly List<TopLevelWindow> _windows = new();
+
+        public int ListCount { get; private set; }
+
+        public void Add(TopLevelWindow window) => _windows.Add(window);
+
+        public void Clear() => _windows.Clear();
+
+        public IReadOnlyList<TopLevelWindow> ListVisibleTopLevelWindows()
+        {
+            ListCount++;
+            return _windows.ToArray();
+        }
+    }
+
+    private sealed class FakeLayoutNamePrompt : ILayoutNamePrompt
+    {
+        public string? Name { get; set; }
+
+        public int AskCount { get; private set; }
+
+        public string? AskForName()
+        {
+            AskCount++;
+            return Name;
+        }
+    }
+}

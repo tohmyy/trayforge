@@ -29,5 +29,6 @@
     <ProjectReference Include="..\..\src\Modules\FileShelf\Trayforge.Modules.FileShelf.csproj" />
     <ProjectReference Include="..\..\src\Modules\QuickToggles\Trayforge.Modules.QuickToggles.csproj" />
     <ProjectReference Include="..\..\src\Modules\VolumeMixer\Trayforge.Modules.VolumeMixer.csproj" />
+    <ProjectReference Include="..\..\src\Modules\WindowLayouts\Trayforge.Modules.WindowLayouts.csproj" />
   </ItemGroup>
 </Project>

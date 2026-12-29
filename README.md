@@ -20,7 +20,8 @@ The idea of a single icon that hosts optional modules was inspired by modular me
 | File shelf | Included. Off until you enable it. |
 | Quick toggles | Included. Off until you enable it. |
 | Per-app volume | Included. Off until you enable it. |
-| Window layouts and snapping | Planned |
+| Window layouts | Included. Off until you enable it. Save layout is on the tray menu. |
+| Window snapping | Planned |
 | System monitor | Planned |
 | Mouse tweaks | Planned |
 | Command bar | Planned |
@@ -49,6 +50,7 @@ The shell is a .NET 8 WPF application. WPF provides the settings window, and the
 - **Trayforge.Modules.FileShelf** keeps files and folders you drop onto a window. Drag an entry back out to use it again, or drag it onto another row to reorder the list. Pin an entry to keep it, remove one, or drop unpinned paths whose files are gone. Paths are stored as JSON in the module folder. A path whose file is gone stays listed until you remove it or run that cleanup. The window opens when you turn the module on. If you close it, right-click the tray icon and choose Show file shelf.
 - **Trayforge.Modules.QuickToggles** adds App theme and System theme to the tray menu while the module is on. Each item shows whether that setting currently uses the light theme or the dark theme, and choosing it switches the setting. Settings can hide either item. Hiding a toggle leaves the registry as it is. A missing `AppsUseLightTheme` or `SystemUsesLightTheme` value is treated as light.
 - **Trayforge.Modules.VolumeMixer** lists current audio sessions while the module is on. Each row shows the process name, a mute button, and a volume slider. Volume and mute are remembered per process name in the module folder and reapplied when a matching session appears. The window opens when you turn the module on. If you close it, right-click the tray icon and choose Show per-app volume.
+- **Trayforge.Modules.WindowLayouts** adds Save layout… to the tray menu while the module is on. The command asks for a name, then records the bounds and process name of each visible top-level window in the module folder. A minimized window is stored and marked minimized. Restoring a layout comes later.
 
 Built-in modules are compiled into the application. "Not loaded" means Trayforge does not create the module object and does not start its work. Loading optional assemblies only when their module is enabled is a later roadmap item.
 
@@ -104,7 +106,7 @@ The window remembers the module you had selected (`lastSelectedModuleId`) and se
 
 Start with Windows is off until you turn it on in the settings window. When it is on, Trayforge registers a per-user Run value so it opens when you sign in. Turning it off removes that value. The choice is stored as `startWithWindows`.
 
-Module files that are not settings, such as clipboard history, belong under `%APPDATA%\Trayforge\modules\<module-id>\`. That folder is created when the module asks for it. Clipboard history writes `history.json` there. Text snippets write `snippets.json` there. URL cleaner writes `last-cleaned.json` there when it rewrites a link. Color picker writes `recent.json` there, including the last copy format. Screenshot writes PNG files under `Pictures\Trayforge`. File shelf writes `shelf.json` there. Per-app volume writes `volumes.json` there.
+Module files that are not settings, such as clipboard history, belong under `%APPDATA%\Trayforge\modules\<module-id>\`. That folder is created when the module asks for it. Clipboard history writes `history.json` there. Text snippets write `snippets.json` there. URL cleaner writes `last-cleaned.json` there when it rewrites a link. Color picker writes `recent.json` there, including the last copy format. Screenshot writes PNG files under `Pictures\Trayforge`. File shelf writes `shelf.json` there. Per-app volume writes `volumes.json` there. Window layouts write `layouts.json` there.
 
 ## Contributing
 

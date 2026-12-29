@@ -16,6 +16,7 @@ using Trayforge.Modules.Screenshot;
 using Trayforge.Modules.TextSnippets;
 using Trayforge.Modules.UrlCleaner;
 using Trayforge.Modules.VolumeMixer;
+using Trayforge.Modules.WindowLayouts;
 using Trayforge.Shell;
 
 namespace Trayforge;
@@ -44,6 +45,7 @@ public partial class App : Application
     private ScreenshotCommands? _screenshotCommands;
     private QuickTogglesCommands? _quickToggles;
     private VolumeMixerView? _volumeMixer;
+    private WindowLayoutsCommands? _windowLayoutCommands;
     private bool _exiting;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -186,6 +188,14 @@ public partial class App : Application
         var volumeMixerView = new VolumeMixerView();
         _volumeMixer = volumeMixerView;
         registry.Register(new VolumeMixerModuleFactory(new CoreAudioSessionCatalog(), volumeMixerView));
+        var windowLayouts = WindowLayoutStore.Load(
+            Path.Combine(TrayforgePaths.ModuleStorageRoot(), WindowLayoutsModule.ModuleId));
+        var windowLayoutCommands = new WindowLayoutsCommands(
+            new Win32WindowEnumerator(),
+            new LayoutNamePrompt(),
+            windowLayouts);
+        _windowLayoutCommands = windowLayoutCommands;
+        registry.Register(new WindowLayoutsModuleFactory(windowLayoutCommands, windowLayouts));
 
         _activity = new ActivityLog(inner: new TraceModuleLog());
         _host = new ModuleHost(registry, settings, _activity, TrayforgePaths.ModuleStorageRoot());
@@ -254,6 +264,11 @@ public partial class App : Application
         {
             commands.Add(new TrayCommand("Capture full screen", CaptureFullScreen));
             commands.Add(new TrayCommand("Capture region", CaptureRegion));
+        }
+
+        if (_windowLayoutCommands is { IsAvailable: true })
+        {
+            commands.Add(new TrayCommand("Save layout…", SaveWindowLayout));
         }
 
         if (_quickToggles is not null)
@@ -359,6 +374,23 @@ public partial class App : Application
         }
     }
 
+    private void SaveWindowLayout()
+    {
+        if (_windowLayoutCommands is not { IsAvailable: true })
+        {
+            return;
+        }
+
+        try
+        {
+            _windowLayoutCommands.SaveLayout();
+        }
+        catch (Exception ex) when (IsLayoutFailure(ex))
+        {
+            MessageBox.Show(ex.Message, "Trayforge", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private void CaptureRegion()
     {
         if (_screenshotCommands is not { IsAvailable: true })
@@ -389,6 +421,13 @@ public partial class App : Application
             or UnauthorizedAccessException;
 
     private static bool IsScreenshotFailure(Exception exception)
+        => exception is ArgumentException
+            or InvalidOperationException
+            or IOException
+            or PlatformNotSupportedException
+            or UnauthorizedAccessException;
+
+    private static bool IsLayoutFailure(Exception exception)
         => exception is ArgumentException
             or InvalidOperationException
             or IOException
