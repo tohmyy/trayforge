@@ -3,7 +3,7 @@
     <TargetFramework>net8.0</TargetFramework>
     <RootNamespace>Trayforge.Modules.WindowLayouts</RootNamespace>
     <AssemblyName>Trayforge.Modules.WindowLayouts</AssemblyName>
-    <Description>Window layouts module for Trayforge. Records the bounds and process name of visible top-level windows as a named layout.</Description>
+    <Description>Window layouts module for Trayforge. Saves and restores named layouts of visible top-level windows.</Description>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
