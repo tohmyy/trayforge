@@ -192,7 +192,9 @@ public partial class App : Application
             Path.Combine(TrayforgePaths.ModuleStorageRoot(), WindowLayoutsModule.ModuleId));
         var windowLayoutCommands = new WindowLayoutsCommands(
             new Win32WindowEnumerator(),
+            new Win32WindowMover(),
             new LayoutNamePrompt(),
+            new LayoutRestorePrompt(),
             windowLayouts);
         _windowLayoutCommands = windowLayoutCommands;
         registry.Register(new WindowLayoutsModuleFactory(windowLayoutCommands, windowLayouts));
@@ -269,6 +271,7 @@ public partial class App : Application
         if (_windowLayoutCommands is { IsAvailable: true })
         {
             commands.Add(new TrayCommand("Save layout…", SaveWindowLayout));
+            commands.Add(new TrayCommand("Restore layout…", RestoreWindowLayout));
         }
 
         if (_quickToggles is not null)
@@ -384,6 +387,27 @@ public partial class App : Application
         try
         {
             _windowLayoutCommands.SaveLayout();
+        }
+        catch (Exception ex) when (IsLayoutFailure(ex))
+        {
+            MessageBox.Show(ex.Message, "Trayforge", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void RestoreWindowLayout()
+    {
+        if (_windowLayoutCommands is not { IsAvailable: true })
+        {
+            return;
+        }
+
+        try
+        {
+            var result = _windowLayoutCommands.RestoreLayout();
+            if (result is not null)
+            {
+                MessageBox.Show(result.Report, "Trayforge", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
         }
         catch (Exception ex) when (IsLayoutFailure(ex))
         {

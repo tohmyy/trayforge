@@ -116,7 +116,7 @@ public sealed partial class Win32WindowEnumerator : IWindowEnumerator
             return false;
         }
 
-        window = new TopLevelWindow(processName, left, top, width, height, minimized);
+        window = new TopLevelWindow(processName, left, top, width, height, minimized, hwnd.ToInt64());
         return true;
     }
 
