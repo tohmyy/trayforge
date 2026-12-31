@@ -30,5 +30,6 @@
     <ProjectReference Include="..\..\src\Modules\QuickToggles\Trayforge.Modules.QuickToggles.csproj" />
     <ProjectReference Include="..\..\src\Modules\VolumeMixer\Trayforge.Modules.VolumeMixer.csproj" />
     <ProjectReference Include="..\..\src\Modules\WindowLayouts\Trayforge.Modules.WindowLayouts.csproj" />
+    <ProjectReference Include="..\..\src\Modules\WindowSnapping\Trayforge.Modules.WindowSnapping.csproj" />
   </ItemGroup>
 </Project>

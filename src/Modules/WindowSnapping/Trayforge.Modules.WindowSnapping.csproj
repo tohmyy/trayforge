@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Trayforge.Modules.WindowSnapping</RootNamespace>
+    <AssemblyName>Trayforge.Modules.WindowSnapping</AssemblyName>
+    <Description>Window snapping module for Trayforge. Moves the foreground window to a half or quarter of the monitor it is on.</Description>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Trayforge.Core\Trayforge.Core.csproj" />
+  </ItemGroup>
+</Project>
