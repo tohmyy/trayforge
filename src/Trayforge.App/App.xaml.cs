@@ -17,6 +17,7 @@ using Trayforge.Modules.TextSnippets;
 using Trayforge.Modules.UrlCleaner;
 using Trayforge.Modules.VolumeMixer;
 using Trayforge.Modules.WindowLayouts;
+using Trayforge.Modules.WindowSnapping;
 using Trayforge.Shell;
 
 namespace Trayforge;
@@ -46,6 +47,9 @@ public partial class App : Application
     private QuickTogglesCommands? _quickToggles;
     private VolumeMixerView? _volumeMixer;
     private WindowLayoutsCommands? _windowLayoutCommands;
+    private WindowSnappingCommands? _windowSnappingCommands;
+    private Win32ForegroundWindow? _snapForeground;
+    private Win32PasteKeystroke? _pasteKeystroke;
     private bool _exiting;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -139,6 +143,7 @@ public partial class App : Application
             new Win32ClipboardChangeSource(),
             clipboardHistory));
         var pasteKeystroke = new Win32PasteKeystroke();
+        _pasteKeystroke = pasteKeystroke;
         var pasteCommands = new PastePlainTextCommands(new Win32PlainTextClipboard(), pasteKeystroke);
         _pasteCommands = pasteCommands;
         registry.Register(new PastePlainTextModuleFactory(pasteCommands));
@@ -198,6 +203,15 @@ public partial class App : Application
             windowLayouts);
         _windowLayoutCommands = windowLayoutCommands;
         registry.Register(new WindowLayoutsModuleFactory(windowLayoutCommands, windowLayouts));
+        var snapForeground = new Win32ForegroundWindow();
+        _snapForeground = snapForeground;
+        var windowSnappingCommands = new WindowSnappingCommands(
+            new WindowSnapService(
+                snapForeground,
+                new Win32MonitorBounds(),
+                new Win32SnapWindowMover()));
+        _windowSnappingCommands = windowSnappingCommands;
+        registry.Register(new WindowSnappingModuleFactory(windowSnappingCommands, new Win32SnapHotkeys()));
 
         _activity = new ActivityLog(inner: new TraceModuleLog());
         _host = new ModuleHost(registry, settings, _activity, TrayforgePaths.ModuleStorageRoot());
@@ -210,7 +224,7 @@ public partial class App : Application
             Quit,
             () => _modules.GetSnapshots(),
             TrayCommands,
-            pasteKeystroke.RememberForeground);
+            RememberForegroundWindows);
         _tray.Show();
         _modules.Changed += (_, _) => _tray.Refresh();
         launch.WhenSignaled(ShowSettingsFromAnyThread);
@@ -272,6 +286,15 @@ public partial class App : Application
         {
             commands.Add(new TrayCommand("Save layout…", SaveWindowLayout));
             commands.Add(new TrayCommand("Restore layout…", RestoreWindowLayout));
+        }
+
+        if (_windowSnappingCommands is { IsAvailable: true })
+        {
+            foreach (var target in SnapHotkeys.All)
+            {
+                var snapTarget = target;
+                commands.Add(new TrayCommand(SnapHotkeys.TrayLabel(snapTarget), () => SnapForegroundWindow(snapTarget)));
+            }
         }
 
         if (_quickToggles is not null)
@@ -415,6 +438,29 @@ public partial class App : Application
         }
     }
 
+    private void RememberForegroundWindows()
+    {
+        _pasteKeystroke?.RememberForeground();
+        _snapForeground?.RememberForeground();
+    }
+
+    private void SnapForegroundWindow(SnapTarget target)
+    {
+        if (_windowSnappingCommands is not { IsAvailable: true })
+        {
+            return;
+        }
+
+        try
+        {
+            _windowSnappingCommands.Snap(target);
+        }
+        catch (Exception ex) when (IsSnapFailure(ex))
+        {
+            MessageBox.Show(ex.Message, "Trayforge", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private void CaptureRegion()
     {
         if (_screenshotCommands is not { IsAvailable: true })
@@ -457,6 +503,11 @@ public partial class App : Application
             or IOException
             or PlatformNotSupportedException
             or UnauthorizedAccessException;
+
+    private static bool IsSnapFailure(Exception exception)
+        => exception is ArgumentException
+            or InvalidOperationException
+            or PlatformNotSupportedException;
 
     private static bool IsThemeFailure(Exception exception)
         => exception is ArgumentException
