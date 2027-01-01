@@ -13,6 +13,7 @@ using Trayforge.Modules.KeepAwake;
 using Trayforge.Modules.PastePlainText;
 using Trayforge.Modules.QuickToggles;
 using Trayforge.Modules.Screenshot;
+using Trayforge.Modules.SystemMonitor;
 using Trayforge.Modules.TextSnippets;
 using Trayforge.Modules.UrlCleaner;
 using Trayforge.Modules.VolumeMixer;
@@ -50,6 +51,8 @@ public partial class App : Application
     private WindowSnappingCommands? _windowSnappingCommands;
     private Win32ForegroundWindow? _snapForeground;
     private Win32PasteKeystroke? _pasteKeystroke;
+    private SystemMonitorView? _systemMonitor;
+    private PeriodicSampleTimer? _sampleTimer;
     private bool _exiting;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -212,6 +215,16 @@ public partial class App : Application
                 new Win32SnapWindowMover()));
         _windowSnappingCommands = windowSnappingCommands;
         registry.Register(new WindowSnappingModuleFactory(windowSnappingCommands, new Win32SnapHotkeys()));
+        var trayTooltip = new TrayTooltip();
+        var sampleTimer = new PeriodicSampleTimer(SystemMonitorModule.SampleInterval);
+        _sampleTimer = sampleTimer;
+        var systemMonitorView = new SystemMonitorView();
+        _systemMonitor = systemMonitorView;
+        registry.Register(new SystemMonitorModuleFactory(
+            new Win32SystemSampler(),
+            sampleTimer,
+            trayTooltip,
+            systemMonitorView));
 
         _activity = new ActivityLog(inner: new TraceModuleLog());
         _host = new ModuleHost(registry, settings, _activity, TrayforgePaths.ModuleStorageRoot());
@@ -226,6 +239,7 @@ public partial class App : Application
             TrayCommands,
             RememberForegroundWindows);
         _tray.Show();
+        trayTooltip.Attach(_tray);
         _modules.Changed += (_, _) => _tray.Refresh();
         launch.WhenSignaled(ShowSettingsFromAnyThread);
 
@@ -244,6 +258,8 @@ public partial class App : Application
         _tray = null;
         _host?.Dispose();
         _host = null;
+        _sampleTimer?.Dispose();
+        _sampleTimer = null;
         ReleaseMutex();
         base.OnExit(e);
     }
@@ -264,6 +280,11 @@ public partial class App : Application
         if (_volumeMixer is { CanOpen: true })
         {
             commands.Add(new TrayCommand("Show per-app volume", _volumeMixer.Open));
+        }
+
+        if (_systemMonitor is { CanOpen: true })
+        {
+            commands.Add(new TrayCommand("Show system monitor", _systemMonitor.Open));
         }
 
         if (_pasteCommands is { IsAvailable: true })

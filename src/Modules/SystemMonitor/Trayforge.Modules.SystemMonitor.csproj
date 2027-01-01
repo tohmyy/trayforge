@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Trayforge.Modules.SystemMonitor</RootNamespace>
+    <AssemblyName>Trayforge.Modules.SystemMonitor</AssemblyName>
+    <Description>System monitor module for Trayforge. Samples CPU and memory and shows them in the tray tooltip and a small flyout.</Description>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Trayforge.Core\Trayforge.Core.csproj" />
+  </ItemGroup>
+</Project>
