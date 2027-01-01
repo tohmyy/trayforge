@@ -21,6 +21,7 @@ internal sealed class TrayIconController : IDisposable
     private NotifyIcon? _notifyIcon;
     private ContextMenuStrip? _menu;
     private Icon? _icon;
+    private string? _tooltipOverride;
     private bool _disposed;
 
     public TrayIconController(
@@ -87,24 +88,22 @@ internal sealed class TrayIconController : IDisposable
         Refresh();
     }
 
+    public void SetTooltipOverride(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        _tooltipOverride = text;
+        ApplyTooltip();
+    }
+
+    public void ClearTooltipOverride()
+    {
+        _tooltipOverride = null;
+        ApplyTooltip();
+    }
+
     public void Refresh()
     {
-        if (_notifyIcon is null)
-        {
-            return;
-        }
-
-        var active = new List<string>();
-        foreach (var snapshot in _snapshots())
-        {
-            if (snapshot.IsActive)
-            {
-                active.Add(snapshot.Name);
-            }
-        }
-
-        var text = active.Count == 0 ? "Trayforge" : "Trayforge: " + string.Join(", ", active);
-        _notifyIcon.Text = text.Length <= 127 ? text : text[..124] + "...";
+        ApplyTooltip();
     }
 
     public void Dispose()
@@ -126,6 +125,31 @@ internal sealed class TrayIconController : IDisposable
         _menu = null;
         _icon?.Dispose();
         _icon = null;
+    }
+
+    private void ApplyTooltip()
+    {
+        if (_notifyIcon is null)
+        {
+            return;
+        }
+
+        var text = _tooltipOverride ?? DefaultTooltip();
+        _notifyIcon.Text = text.Length <= 127 ? text : text[..124] + "...";
+    }
+
+    private string DefaultTooltip()
+    {
+        var active = new List<string>();
+        foreach (var snapshot in _snapshots())
+        {
+            if (snapshot.IsActive)
+            {
+                active.Add(snapshot.Name);
+            }
+        }
+
+        return active.Count == 0 ? "Trayforge" : "Trayforge: " + string.Join(", ", active);
     }
 
     private void RebuildMenu()

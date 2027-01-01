@@ -36,6 +36,7 @@
     <ProjectReference Include="..\Modules\VolumeMixer\Trayforge.Modules.VolumeMixer.csproj" />
     <ProjectReference Include="..\Modules\WindowLayouts\Trayforge.Modules.WindowLayouts.csproj" />
     <ProjectReference Include="..\Modules\WindowSnapping\Trayforge.Modules.WindowSnapping.csproj" />
+    <ProjectReference Include="..\Modules\SystemMonitor\Trayforge.Modules.SystemMonitor.csproj" />
   </ItemGroup>
 
   <ItemGroup>
