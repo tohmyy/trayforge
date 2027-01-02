@@ -15,6 +15,37 @@ public static class SystemMonitorText
         => FormattableString.Invariant(
             $"{Percent(sample.MemoryPercent)}%  ·  {FormatBytes(sample.MemoryUsedBytes)} of {FormatBytes(sample.MemoryTotalBytes)}");
 
+    public static string CpuThresholdTitle() => "CPU is high";
+
+    public static string CpuThresholdMessage(int thresholdPercent, TimeSpan duration, double cpuPercent)
+        => FormattableString.Invariant(
+            $"CPU has stayed over {thresholdPercent}% for {FormatDuration(duration)}. Latest reading: {Percent(cpuPercent)}%.");
+
+    public static string FormatDuration(TimeSpan duration)
+    {
+        if (duration < TimeSpan.Zero)
+        {
+            duration = TimeSpan.Zero;
+        }
+
+        var totalSeconds = (int)Math.Round(duration.TotalSeconds, MidpointRounding.AwayFromZero);
+        if (totalSeconds < 60)
+        {
+            return totalSeconds == 1 ? "1 second" : FormattableString.Invariant($"{totalSeconds} seconds");
+        }
+
+        var minutes = totalSeconds / 60;
+        var seconds = totalSeconds % 60;
+        if (seconds == 0)
+        {
+            return minutes == 1 ? "1 minute" : FormattableString.Invariant($"{minutes} minutes");
+        }
+
+        var minuteText = minutes == 1 ? "1 minute" : FormattableString.Invariant($"{minutes} minutes");
+        var secondText = seconds == 1 ? "1 second" : FormattableString.Invariant($"{seconds} seconds");
+        return minuteText + " " + secondText;
+    }
+
     public static int Percent(double value)
     {
         if (double.IsNaN(value) || double.IsInfinity(value))

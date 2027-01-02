@@ -15,7 +15,7 @@ public class SystemMonitorTests
         var sampler = new FakeSampler(First);
         var timer = new FakeSampleTimer();
         var tooltip = new RecordingTooltip();
-        var session = new SystemMonitorSession(sampler, timer, tooltip);
+        var session = new SystemMonitorSession(sampler, timer, tooltip, new RecordingNotification(), new FakeClock());
 
         session.Start();
 
@@ -46,7 +46,7 @@ public class SystemMonitorTests
         var view = new RecordingMonitorView();
         var (settings, _) = SettingsFactory.Create();
         var log = new ListModuleLog();
-        using var module = new SystemMonitorModule(sampler, timer, tooltip, view);
+        using var module = new SystemMonitorModule(sampler, timer, tooltip, new RecordingNotification(), new FakeClock(), view);
 
         module.Enable(new ModuleContext(SystemMonitorModule.ModuleId, settings, log, Path.GetTempPath()));
 
@@ -86,6 +86,8 @@ public class SystemMonitorTests
             new FakeSampler(First),
             new FakeSampleTimer(),
             new RecordingTooltip(),
+            new RecordingNotification(),
+            new FakeClock(),
             new RecordingMonitorView());
 
         using var module = factory.Create();
@@ -96,7 +98,22 @@ public class SystemMonitorTests
         Assert.Equal(factory.Name, module.Name);
         Assert.Equal(factory.Description, module.Description);
         Assert.Equal("System monitor", factory.SettingsSection.Title);
-        Assert.Empty(factory.SettingsSection.Fields);
+        Assert.Equal(
+            new[] { SystemMonitorModule.CpuThresholdPercentSetting, SystemMonitorModule.CpuThresholdSecondsSetting },
+            factory.SettingsSection.Fields.Select(field => field.Key).ToArray());
+
+        var percent = factory.SettingsSection.Fields[0];
+        Assert.Equal(SettingKind.Number, percent.Kind);
+        Assert.Equal(SystemMonitorModule.DefaultCpuThresholdPercent, percent.IntDefault);
+        Assert.Equal(SystemMonitorModule.MinimumCpuThresholdPercent, percent.IntMinimum);
+        Assert.Equal(SystemMonitorModule.MaximumCpuThresholdPercent, percent.IntMaximum);
+
+        var duration = factory.SettingsSection.Fields[1];
+        Assert.Equal(SettingKind.Number, duration.Kind);
+        Assert.Equal(SystemMonitorModule.DefaultCpuThresholdSeconds, duration.IntDefault);
+        Assert.Equal(SystemMonitorModule.MinimumCpuThresholdSeconds, duration.IntMinimum);
+        Assert.Equal(SystemMonitorModule.MaximumCpuThresholdSeconds, duration.IntMaximum);
+
         Assert.Empty(factory.SettingsSection.Actions);
         Assert.Contains("CPU", module.Description, StringComparison.Ordinal);
         Assert.Contains("memory", module.Description, StringComparison.OrdinalIgnoreCase);
@@ -150,7 +167,7 @@ public class SystemMonitorTests
         var timer = new FakeSampleTimer();
         var tooltip = new RecordingTooltip();
         var log = new ListModuleLog();
-        var session = new SystemMonitorSession(sampler, timer, tooltip, log);
+        var session = new SystemMonitorSession(sampler, timer, tooltip, new RecordingNotification(), new FakeClock(), log);
 
         session.Start();
         sampler.ThrowOnSample = true;
@@ -268,5 +285,19 @@ public class SystemMonitorTests
         }
 
         public void Close() => CloseCount++;
+    }
+
+    internal sealed class FakeClock : IMonitorClock
+    {
+        public DateTimeOffset UtcNow { get; set; } = new(2026, 12, 15, 12, 0, 0, TimeSpan.Zero);
+
+        public void Advance(TimeSpan delta) => UtcNow += delta;
+    }
+
+    internal sealed class RecordingNotification : ITrayNotification
+    {
+        public List<(string Title, string Message)> Shown { get; } = new();
+
+        public void Show(string title, string message) => Shown.Add((title, message));
     }
 }
