@@ -216,6 +216,7 @@ public partial class App : Application
         _windowSnappingCommands = windowSnappingCommands;
         registry.Register(new WindowSnappingModuleFactory(windowSnappingCommands, new Win32SnapHotkeys()));
         var trayTooltip = new TrayTooltip();
+        var trayNotification = new TrayNotification();
         var sampleTimer = new PeriodicSampleTimer(SystemMonitorModule.SampleInterval);
         _sampleTimer = sampleTimer;
         var systemMonitorView = new SystemMonitorView();
@@ -224,6 +225,8 @@ public partial class App : Application
             new Win32SystemSampler(),
             sampleTimer,
             trayTooltip,
+            trayNotification,
+            new SystemMonitorClock(),
             systemMonitorView));
 
         _activity = new ActivityLog(inner: new TraceModuleLog());
@@ -240,6 +243,7 @@ public partial class App : Application
             RememberForegroundWindows);
         _tray.Show();
         trayTooltip.Attach(_tray);
+        trayNotification.Attach(_tray);
         _modules.Changed += (_, _) => _tray.Refresh();
         launch.WhenSignaled(ShowSettingsFromAnyThread);
 

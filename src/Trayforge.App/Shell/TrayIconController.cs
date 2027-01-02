@@ -101,6 +101,18 @@ internal sealed class TrayIconController : IDisposable
         ApplyTooltip();
     }
 
+    public void ShowNotification(string title, string message)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        ArgumentNullException.ThrowIfNull(message);
+        if (_notifyIcon is null)
+        {
+            return;
+        }
+
+        _notifyIcon.ShowBalloonTip(5000, title, message, ToolTipIcon.Warning);
+    }
+
     public void Refresh()
     {
         ApplyTooltip();

@@ -22,7 +22,7 @@ The idea of a single icon that hosts optional modules was inspired by modular me
 | Per-app volume | Included. Off until you enable it. |
 | Window layouts | Included. Off until you enable it. Save layout and Restore layout are on the tray menu. |
 | Window snapping | Included. Off until you enable it. Default hotkeys: Ctrl+Alt+Left, Ctrl+Alt+Right, and Ctrl+Alt+1 through Ctrl+Alt+4. |
-| System monitor | Included. Off until you enable it. |
+| System monitor | Included. Off until you enable it. The flyout keeps a few minutes of samples, and a tray notification can appear when CPU stays over a chosen percentage. |
 | Mouse tweaks | Planned |
 | Command bar | Planned |
 | App cleaner | Planned |
@@ -52,7 +52,7 @@ The shell is a .NET 8 WPF application. WPF provides the settings window, and the
 - **Trayforge.Modules.VolumeMixer** lists current audio sessions while the module is on. Each row shows the process name, a mute button, and a volume slider. Volume and mute are remembered per process name in the module folder and reapplied when a matching session appears. The window opens when you turn the module on. If you close it, right-click the tray icon and choose Show per-app volume.
 - **Trayforge.Modules.WindowLayouts** adds Save layout… and Restore layout… to the tray menu while the module is on. Save asks for a name, then records the bounds and process name of each visible top-level window in the module folder. A minimized window is stored and marked minimized. Restore asks which saved layout to apply, then moves windows whose process name matches. A saved window whose process is not running is skipped, and Trayforge reports how many were skipped.
 - **Trayforge.Modules.WindowSnapping** moves the foreground window to a half or a quarter of the monitor that window is on. The snap uses that monitor's work area, so the taskbar stays visible. Default hotkeys: Ctrl+Alt+Left for the left half, Ctrl+Alt+Right for the right half, Ctrl+Alt+1 for the top-left quarter, Ctrl+Alt+2 for the top-right quarter, Ctrl+Alt+3 for the bottom-left quarter, and Ctrl+Alt+4 for the bottom-right quarter. The same snaps are on the tray menu while the module is on.
-- **Trayforge.Modules.SystemMonitor** samples CPU and memory a few times a second while it is on. The tray tooltip shows the latest reading, and a small flyout shows the same numbers. The window opens when you turn the module on. If you close it, right-click the tray icon and choose Show system monitor. Turning the module off stops sampling and restores the usual tooltip.
+- **Trayforge.Modules.SystemMonitor** samples CPU and memory a few times a second while it is on. The tray tooltip shows the latest reading, and a small flyout shows the same numbers with sparklines of the last few minutes. Settings set the CPU percentage and how long CPU must stay over that line. When it does, Trayforge shows one tray notification and does not repeat it until CPU drops back under the line. The window opens when you turn the module on. If you close it, right-click the tray icon and choose Show system monitor. Turning the module off stops sampling and restores the usual tooltip.
 
 Built-in modules are compiled into the application. "Not loaded" means Trayforge does not create the module object and does not start its work. Loading optional assemblies only when their module is enabled is a later roadmap item.
 
